@@ -55,7 +55,15 @@ services:
   opencode:
     build:
       context: .
-      args: [NODE_TAG, DOCKER_CLI_TAG, PACKAGES, NPM_PACKAGES, PIP_PACKAGES, SKILLS_REF]
+      args:
+        [
+          NODE_TAG,
+          DOCKER_CLI_TAG,
+          PACKAGES,
+          NPM_PACKAGES,
+          PIP_PACKAGES,
+          SKILLS_REF,
+        ]
     environment:
       - HOST_HOME=${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}
       - OPENCODE_PASSWORD=${OPENCODE_PASSWORD:-}
