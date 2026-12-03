@@ -12,16 +12,21 @@ DC = $(DOCKER) compose $(COMPOSE)
 UP = @trap : INT TERM; $(DC) up; $(MAKE) --no-print-directory $(1) COMPOSE="$(COMPOSE)"
 
 .DEFAULT_GOAL := run
-.PHONY: run run-clean run-opencode run-opencode-clean run-n8n run-n8n-clean build down clean
+.PHONY: run run-clean run-opencode run-opencode-clean run-n8n run-n8n-clean pull build down clean
 
-# Per-stack compose selection (also applies to prerequisites like `build`)
+# Per-stack compose selection (also applies to prerequisites like `pull` and `build`)
 run-opencode run-opencode-clean: COMPOSE := $(COMPOSE_OPENCODE)
 run-n8n run-n8n-clean:           COMPOSE := $(COMPOSE_N8N)
 
-run run-opencode run-n8n:
+# Latest source and images, scoped to the selected stack by its target-specific COMPOSE
+pull:
+	git pull --ff-only
+	$(DC) pull
+
+run run-opencode run-n8n: pull
 	$(call UP,down)
 
-run-clean run-opencode-clean run-n8n-clean: build
+run-clean run-opencode-clean run-n8n-clean: pull build
 	$(call UP,clean)
 
 build:

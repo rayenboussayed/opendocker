@@ -259,13 +259,17 @@ in sync). See [Docker in Docker](#docker-in-docker-dind).
 
 ## Commands
 
-`make run` is the normal choice: it starts all six containers. `make run-clean` does the same after rebuilding the
-image.
+`make run` is the normal choice: it starts all six containers. Every `run` target first executes the `pull`
+prerequisite: `git pull --ff-only` (latest committed config) followed by `docker compose pull` (latest tagged images).
+A dirty working tree or a non-fast-forward pull stops the run instead of starting a stale stack — commit or stash
+first. `make run-opencode` and `make run-n8n` scope the compose pull to that stack only. `make run-clean` does the same
+pull, then rebuilds the local image.
 
 | Target | Without `make` |
 |---|---|
-| `make run` | `docker compose $COMPOSE up` |
-| `make run-clean` | build, then `… up` |
+| `make pull` | `git pull --ff-only`, then `docker compose $COMPOSE pull` |
+| `make run` | pull, then `docker compose $COMPOSE up` |
+| `make run-clean` | pull, build, then `… up` |
 | `make build` | `… build --pull --no-cache` |
 | `make down` | `… down --remove-orphans` |
 | `make clean` | `… down --rmi local --remove-orphans` |
@@ -305,7 +309,8 @@ which is ignored and is never passed to OpenCode.
 
 After editing `.env`, recreate the containers (`make run`, or `docker compose $COMPOSE down` + `up`) — `.env` is read only at start.
 
-Versions are resolved when the image is built, so `make run-clean` (or `make build`) always picks up the latest releases.
+Tagged images are refreshed by `make pull`, which every `run` target executes first; the locally built image picks up
+new base versions on `make build` or `make run-clean`.
 
 ### OpenCode Console and OpenCode Go
 
