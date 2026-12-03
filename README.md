@@ -485,6 +485,19 @@ changes.
   `search` tool does not collide with `duckduckgo`'s. `cloudflare-docs` bypasses the catalog because its SSE endpoint
   returns 410. *(docker-compose.opencode.yml, mcp-config.yml, gateway-config.json, opencode.json)*
 
+- **Voicebox MCP network.** Voicebox runs in its own Compose project, but its published port is bound to host
+  `127.0.0.1:17600`, which a sibling container cannot reach through `host.docker.internal` (that name is undefined by
+  default on Linux, and host-gateway lands on the host bridge IP where nothing listens on 17600). Both projects join an
+  external `voicebox-net` instead, so OpenCode calls `http://voicebox:17493/mcp` directly. The request arrives on a
+  non-loopback address with no `Origin`, so Voicebox's Host/Origin guard needs no override and no host port has to be
+  exposed on all interfaces. *(docker-compose.opencode.yml, opencode.json, voicebox-compose.shared.yml)*
+
+- **Drizzle MCP.** The `mcp` subcommand exists only in Drizzle Kit's `rc`/beta line; `@latest` (0.31.x) exits with
+  "Unknown command: 'mcp'". The global server therefore runs `npx -y drizzle-kit@rc mcp` with no fixed `cwd`, so it
+  works from any workspace. Drizzle Kit looks for `drizzle.config.*` in the server's working directory — tell the agent
+  the config path when it is not in the workspace root, or add a project-level server with `cwd` and
+  `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.json)*
+
 - **Docker in Docker.** The agent gets a dedicated daemon so its builds and test containers cannot mount or control the
   host directly. The host socket stays in the gateway, which remains host-level access; the DinD daemon is privileged
   and host-root-equivalent too, so this is about keeping the two tool sets separate, not about sandboxing. An internal
@@ -581,6 +594,38 @@ is GitHub-built from GHCR without an equivalent Docker signature, and the remote
 
 To enable a disabled server, remove or set `"disabled": false` in `opencode.json`; config changes hot-reload. For OAuth
 servers, use `/mcps`. Supabase and Neon are configured read-only; keep those flags when enabling them.
+
+### Voicebox MCP (independent Compose)
+
+`voicebox` is a direct HTTP MCP server in `opencode.json`, running in a **separate Compose project**. The two are joined
+by an external bridge network named `voicebox-net`, so OpenCode uses Voicebox's container port `17493`
+(`http://voicebox:17493/mcp`) rather than the host-published `127.0.0.1:17600`. On Linux `host.docker.internal` is
+undefined by default, and even with `extra_hosts: host-gateway` the localhost-only host binding is unreachable from
+another container.
+
+One-time setup, on the host:
+
+```bash
+docker network create voicebox-net
+cp voicebox-compose.shared.yml /path/to/voicebox/   # into the Voicebox checkout
+cd /path/to/voicebox && docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
+```
+
+Then recreate this stack (`make run`) so `opencode` joins `voicebox-net`, and verify:
+
+```bash
+opencode mcp list                    # expect: ✓ voicebox  connected
+docker network inspect voicebox-net  # both "voicebox" and "opencode" attached
+```
+
+The `X-Voicebox-Client-Id: opencode` header selects the per-client voice binding in Voicebox → Settings → MCP. No
+`VOICEBOX_ALLOWED_HOSTS` change is needed: the request arrives on a non-loopback interface and MCP clients send no
+`Origin` header.
+
+`drizzle` is a stdio server running `npx -y drizzle-kit@rc mcp`. The `mcp` command does not exist in stable
+`drizzle-kit@latest` (0.31.x). There is no fixed `cwd`: Drizzle Kit looks for `drizzle.config.*` in the working
+directory, so pass the config path to the agent when it lives in a project subdirectory. `push`/`pull` tools also need
+that project's `.env` with `DATABASE_URL`.
 
 Security notes:
 - Ports publish on `127.0.0.1` only; the agent talks to `mcp-gateway` on the internal compose network. The host port

@@ -39,7 +39,7 @@
       },
       "voicebox": {
         "type": "remote",
-        "url": "http://host.docker.internal:17600/mcp",
+        "url": "http://voicebox:17493/mcp",
         "headers": {
           "X-Voicebox-Client-Id": "opencode"
         }
@@ -79,7 +79,7 @@
         "command": [
           "npx",
           "-y",
-          "drizzle-kit@latest",
+          "drizzle-kit@rc",
           "mcp"
         ]
       },

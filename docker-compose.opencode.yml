@@ -92,6 +92,7 @@ services:
     networks:
       - default
       - docker-net
+      - voicebox-net
     volumes:
       - opencode-config:/home/opencode/.config/opencode
       - opencode-data:/home/opencode/.local/share/opencode
@@ -130,3 +131,6 @@ volumes:
 networks:
   docker-net:
     driver: bridge
+  voicebox-net:
+    name: voicebox-net
+    external: true

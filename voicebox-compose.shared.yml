@@ -1,0 +1,12 @@
+# Override for jamiepine/voicebox's own docker-compose.yml.
+# Copy this file into the Voicebox checkout and start it with:
+#   docker network create voicebox-net            # once, on the host
+#   docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
+#
+# The host-side 127.0.0.1:17600:17493 mapping in the base file stays as-is.
+# OpenCode reaches the container port 17493 over the shared network instead.
+
+networks:
+  voicebox-net:
+    name: voicebox-net
+    external: true
