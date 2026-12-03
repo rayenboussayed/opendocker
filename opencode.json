@@ -1,16 +1,31 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["/etc/opencode/AGENTS.md"],
-  "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }],
-  "websearch": { "provider": "random" },
+  "instructions": [
+    "/etc/opencode/AGENTS.md"
+  ],
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ],
+  "websearch": {
+    "provider": "random"
+  },
   "mcp": {
-    "timeout": { "startup": 60000 },
+    "timeout": {
+      "startup": 60000
+    },
     "servers": {
       "docker-gateway": {
         "type": "remote",
         "url": "{env:MCP_GATEWAY_URL}",
         "oauth": false,
-        "timeout": { "startup": 120000, "catalog": 120000 }
+        "timeout": {
+          "startup": 120000,
+          "catalog": 120000
+        }
       },
       "gh_grep": {
         "type": "remote",
@@ -22,10 +37,25 @@
         "url": "https://docs.mcp.cloudflare.com/mcp",
         "oauth": false
       },
-      "voicebox": { "type": "remote", "url": "http://127.0.0.1:17493/mcp" },
-      "astryx": { "type": "remote", "url": "https://astryx.atmeta.com/mcp" },
-      "motion": { "type": "remote", "url": "https://mcp.motion.dev" },
-      "pmndrs": { "type": "remote", "url": "https://docs.pmnd.rs/api/mcp" },
+      "voicebox": {
+        "type": "remote",
+        "url": "http://host.docker.internal:17600/mcp",
+        "headers": {
+          "X-Voicebox-Client-Id": "opencode"
+        }
+      },
+      "astryx": {
+        "type": "remote",
+        "url": "https://astryx.atmeta.com/mcp"
+      },
+      "motion": {
+        "type": "remote",
+        "url": "https://mcp.motion.dev"
+      },
+      "pmndrs": {
+        "type": "remote",
+        "url": "https://docs.pmnd.rs/api/mcp"
+      },
       "atlassian": {
         "type": "remote",
         "url": "https://mcp.atlassian.com/v2/mcp",
@@ -38,11 +68,20 @@
       },
       "eslint": {
         "type": "local",
-        "command": ["npx", "-y", "@eslint/mcp@latest"]
+        "command": [
+          "npx",
+          "-y",
+          "@eslint/mcp@latest"
+        ]
       },
       "drizzle": {
         "type": "local",
-        "command": ["npx", "-y", "drizzle-kit@latest", "mcp"]
+        "command": [
+          "npx",
+          "-y",
+          "drizzle-kit@latest",
+          "mcp"
+        ]
       },
       "figma": {
         "type": "remote",
@@ -68,7 +107,9 @@
         "type": "remote",
         "url": "https://mcp.posthog.com/mcp",
         "oauth": false,
-        "headers": { "Authorization": "Bearer {env:POSTHOG_PERSONAL_API_KEY}" },
+        "headers": {
+          "Authorization": "Bearer {env:POSTHOG_PERSONAL_API_KEY}"
+        },
         "disabled": true
       },
       "sentry": {
