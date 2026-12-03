@@ -132,5 +132,5 @@ networks:
   docker-net:
     driver: bridge
   voicebox-net:
-    name: voicebox-net
+    name: voicebox_voicebox-net
     external: true

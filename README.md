@@ -564,10 +564,12 @@ changes.
 
 - **Voicebox MCP network.** Voicebox runs in its own Compose project, but its published port is bound to host
   `127.0.0.1:17600`, which a sibling container cannot reach through `host.docker.internal` (that name is undefined by
-  default on Linux, and host-gateway lands on the host bridge IP where nothing listens on 17600). Both projects join an
-  external `voicebox-net` instead, so OpenCode calls `http://voicebox:17493/mcp` directly. The request arrives on a
-  non-loopback address with no `Origin`, so Voicebox's Host/Origin guard needs no override and no host port has to be
-  exposed on all interfaces. *(docker-compose.opencode.yml, opencode.json, voicebox-compose.shared.yml)*
+  default on Linux, and host-gateway lands on the host bridge IP where nothing listens on 17600). Both projects join
+  voicebox's external `voicebox_voicebox-net` instead (`networks.voicebox-net` key, `name: voicebox_voicebox-net`,
+  `external: true`; voicebox project `voicebox` auto-creates `voicebox_voicebox-net` from non-external `voicebox-net`),
+  so OpenCode calls `http://voicebox:17493/mcp` directly. The request arrives on a non-loopback address with no
+  `Origin`, so Voicebox's Host/Origin guard needs no override and no host port has to be exposed on all interfaces.
+  *(docker-compose.opencode.yml, opencode.json, voicebox-compose.shared.yml)*
 
 - **Drizzle MCP.** The `mcp` subcommand exists only in Drizzle Kit's `rc`/beta line; `@latest` (0.31.x) exits with
   "Unknown command: 'mcp'". The global server therefore runs `npx -y drizzle-kit@rc mcp` with no fixed `cwd`, so it
@@ -681,24 +683,40 @@ servers, use `/mcps`. Supabase and Neon are configured read-only; keep those fla
 ### Voicebox MCP (independent Compose)
 
 `voicebox` is a direct HTTP MCP server in `opencode.json`, running in a **separate Compose project**. The two are joined
-by an external bridge network named `voicebox-net`, so OpenCode uses Voicebox's container port `17493`
+by an external bridge network named `voicebox_voicebox-net`, so OpenCode uses Voicebox's container port `17493`
 (`http://voicebox:17493/mcp`) rather than the host-published `127.0.0.1:17600`. On Linux `host.docker.internal` is
 undefined by default, and even with `extra_hosts: host-gateway` the localhost-only host binding is unreachable from
 another container.
 
-One-time setup, on the host:
+**Start voicebox first** (it must create `voicebox_voicebox-net` on the *same Docker daemon* as opendocker; project
+`voicebox`, service `voicebox`, `container_name: voicebox`, non-external `voicebox-net` ⇒ `voicebox_voicebox-net`,
+`networks.voicebox-net.name` unset; `external: true` only means *opendocker* won't create it; **not universal** —
+if voicebox runs with `COMPOSE_PROJECT_NAME`, top-level `name:`, `--project-name`, `--project-directory`, a different
+directory, `COMPOSE_FILE`, `include`/`-f` merge, or is renamed, the real network is `<project>_voicebox-net`, not
+`voicebox_voicebox-net`; then set `networks.voicebox-net.name`, e.g. in `docker-compose.custom.yml`, or use a stable
+shared `name`, and `docker network inspect` to confirm. Compose v2; Windows/macOS/Linux; `COMPOSE_PATH_SEPARATOR`
+doesn't affect network names.):
 
 ```bash
-docker network create voicebox-net
-cp voicebox-compose.shared.yml /path/to/voicebox/   # into the Voicebox checkout
+cd /path/to/voicebox && docker compose -f docker-compose.yml up -d        # simplest; voicebox creates voicebox_voicebox-net
+```
+
+**OR** (optional explicit/shared-network overlay `voicebox-compose.shared.yml`, renamed to `voicebox_voicebox-net`;
+*not* needed for the simplest case; must not be combined with relying on auto `voicebox_voicebox-net` unless you
+create the network; `docker-compose.rocm.yml` can still be layered):
+
+```bash
+docker network create voicebox_voicebox-net                              # once, if using external mode
+cp voicebox-compose.shared.yml /path/to/voicebox/                         # into the Voicebox checkout
 cd /path/to/voicebox && docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
 ```
 
-Then recreate this stack (`make run`) so `opencode` joins `voicebox-net`, and verify:
+Then recreate this stack (`make run`) so `opencode` joins `voicebox_voicebox-net`, and verify:
 
 ```bash
-opencode mcp list                    # expect: ✓ voicebox  connected
-docker network inspect voicebox-net  # both "voicebox" and "opencode" attached
+opencode mcp list                                   # expect: ✓ voicebox  connected
+docker network inspect voicebox_voicebox-net        # both "voicebox" and "opencode" attached
+docker compose ... exec opencode getent hosts voicebox
 ```
 
 The `X-Voicebox-Client-Id: opencode` header selects the per-client voice binding in Voicebox → Settings → MCP. No

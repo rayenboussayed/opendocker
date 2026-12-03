@@ -10,6 +10,22 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ## [Unreleased]
 
+### Changed
+
+- **Voicebox MCP network renamed `voicebox-net` → `voicebox_voicebox-net`.** `docker-compose.opencode.yml`
+  `networks.voicebox-net` keeps the `voicebox-net` key but `name: voicebox_voicebox-net`, `external: true`. OpenCode
+  reuses voicebox's own project-prefixed network (`voicebox` project + `voicebox-net` ⇒ `voicebox_voicebox-net`;
+  `networks.voicebox-net` `name` unset in `../voicebox`) instead of a separate `voicebox-net`. No
+  `docker network create voicebox-net` and no `voicebox-compose.shared.yml` needed for the simplest path: **start
+  voicebox first** on the same daemon, then recreate opendocker; verify `docker network inspect voicebox_voicebox-net`.
+  `http://voicebox:17493/mcp`, `X-Voicebox-Client-Id`, `container_name`, `0.0.0.0`, `17493`, `127.0.0.1:17600`,
+  non-loopback/no-`Origin`, `VOICEBOX_ALLOWED_HOSTS`, DinD-outer-daemon, `make`, `opendocker` unchanged. **NOT
+  universal:** name is `<voicebox-project>_voicebox-net`; breaks under `COMPOSE_PROJECT_NAME`, `name:`,
+  `--project-name`, `--project-directory`, different dir, `COMPOSE_FILE`, `include`/`-f`, rename; then set
+  `networks.voicebox-net.name` (e.g. `docker-compose.custom.yml`) or a stable shared `name`. `voicebox-compose.shared.yml`
+  updated to `name: voicebox_voicebox-net` (optional `external` + `docker network create voicebox_voicebox-net`).
+  *(docker-compose.opencode.yml, voicebox-compose.shared.yml, README.md)*
+
 ### Added
 
 - Optional gitignored local Compose override `docker-compose.custom.yml`: appended last by `make` (`DC` +

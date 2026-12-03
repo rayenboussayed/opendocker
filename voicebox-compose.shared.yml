@@ -1,12 +1,15 @@
 # Override for jamiepine/voicebox's own docker-compose.yml.
+# Optional now that OpenCode references voicebox's own `voicebox_voicebox-net` (project `voicebox`).
 # Copy this file into the Voicebox checkout and start it with:
-#   docker network create voicebox-net            # once, on the host
+#   docker network create voicebox_voicebox-net          # once, on the host, only if you use external mode
 #   docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
 #
 # The host-side 127.0.0.1:17600:17493 mapping in the base file stays as-is.
 # OpenCode reaches the container port 17493 over the shared network instead.
-
+#
+# NOTE: this overlay forces voicebox onto `voicebox_voicebox-net`. If you DON'T use it, voicebox's own
+# `networks.voicebox-net` creates `<voicebox-project>_voicebox-net`; OpenCode matches project `voicebox`.
 networks:
   voicebox-net:
-    name: voicebox-net
+    name: voicebox_voicebox-net
     external: true
