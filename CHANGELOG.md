@@ -12,6 +12,10 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Added
 
+- Optional gitignored local Compose override `docker-compose.custom.yml`: appended last by `make` (`DC` +
+  `$(wildcard …)` → `-f`, only if present; `CUSTOM_COMPOSE=` disables; effective value passed to recursive
+  `down`/`clean`), so users override `opencode`/`n8n`/etc. without editing tracked core; `.dockerignore`d; documented
+  Compose v5.8.1 merge rules + caveats in `README.md`. *(Makefile, .gitignore, .dockerignore, README.md)*
 - Rewritten `README.md` for non-technical users: plain-language explanation, per-platform install guides
   (Windows, macOS, Linux), pros and cons, use cases and a troubleshooting section [1504b5e].
 - Rewritten `AGENTS.md` as a machine-wide guide for the agent: SSH/git/GitHub workflows, commit and tag signing,

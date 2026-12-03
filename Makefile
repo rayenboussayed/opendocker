@@ -7,9 +7,12 @@ COMPOSE_N8N      := -f docker-compose.n8n.yml
 COMPOSE_ALL      := $(COMPOSE_OPENCODE) $(COMPOSE_N8N)
 COMPOSE          ?= $(COMPOSE_ALL)
 
+# Optional gitignored local overrides, applied last (win over core); `CUSTOM_COMPOSE=` disables
+CUSTOM_COMPOSE := $(wildcard docker-compose.custom.yml)
+
 # Recursive (=) so target-specific COMPOSE values are picked up
-DC = $(DOCKER) compose $(COMPOSE)
-UP = @trap : INT TERM; $(DC) up; $(MAKE) --no-print-directory $(1) COMPOSE="$(COMPOSE)"
+DC = $(DOCKER) compose $(COMPOSE) $(addprefix -f ,$(CUSTOM_COMPOSE))
+UP = @trap : INT TERM; $(DC) up; $(MAKE) --no-print-directory $(1) COMPOSE="$(COMPOSE)" CUSTOM_COMPOSE="$(CUSTOM_COMPOSE)"
 
 .DEFAULT_GOAL := run
 .PHONY: run run-clean run-opencode run-opencode-clean run-n8n run-n8n-clean pull build down clean

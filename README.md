@@ -312,6 +312,78 @@ After editing `.env`, recreate the containers (`make run`, or `docker compose $C
 Tagged images are refreshed by `make pull`, which every `run` target executes first; the locally built image picks up
 new base versions on `make build` or `make run-clean`.
 
+### Local Compose overrides (`docker-compose.custom.yml`)
+
+Drop a `docker-compose.custom.yml` in the repo root to override any service in the stack — `opencode`,
+`mcp-gateway`, `docker`, `n8n`, `postgres`, `searxng` (`mcp-gateway`/`docker`/`opencode` come from
+`docker-compose.opencode.yml`; `n8n`/`postgres`/`searxng` from `docker-compose.n8n.yml`; `make run` starts six
+containers, `make run-opencode`/`run-n8n` start fewer) — without touching the tracked core files. It is **gitignored** and **`.dockerignore`d** (kept out of the
+`opencode` build context); nothing in it is committed. Create `docker-compose.custom.yml` yourself (a bare
+`services: {}` is a valid no-op starter); when it's absent, nothing changes.
+
+`make` applies it **last**, so it wins over `docker-compose.opencode.yml` + `docker-compose.n8n.yml`, for `make run`,
+`run-opencode`, `run-n8n`, `run-clean`, `run-opencode-clean`, `run-n8n-clean`, `make pull`, `make build`, `make down`,
+and `make clean`. Core uses explicit `-f`, which disables
+Compose's automatic `docker-compose.override.yml` and `COMPOSE_FILE`; `opendocker`, if it's a wrapper, must go through
+`make`. When the file is absent, nothing changes. `make run` starts with `git pull --ff-only`; an **untracked**
+ignored file is safe **unless** upstream later publishes a *tracked* `docker-compose.custom.yml` (then `git pull`
+overwrites your local file and tracks it; `CUSTOM_COMPOSE`, captured before `pull`, vs recursive re-parse can also
+mismatch). Keep local overrides truly local. Recreate after editing (`make down` + `make run`, or `up --force-recreate`) — read-only mounts and
+`environment` are bound at container start; plain `docker compose up` already auto-recreates services whose merged
+config changes (`make down` + `make run`, or `docker compose … up --force-recreate`, are the explicit forms; the
+`--force-recreate` flag isn't threaded through `make run`, which uses bare `up`). If the custom file becomes invalid, `docker compose down` / `make down` /
+`make clean` can fail on validation — tear down with `make down CUSTOM_COMPOSE=` (same for `make clean CUSTOM_COMPOSE=`);
+`CUSTOM_COMPOSE=` disables the override. The effective `CUSTOM_COMPOSE` is passed to the recursive `make down`/`clean`
+so teardown matches `up`. `make -n` is **not** a safe dry-run for `run*`: `UP` contains `$(MAKE)`, so `docker compose
+up` can still execute; for safe inspection use `make -n … DOCKER=true` or `DC=true` (command-line, e.g. `make -n run
+DOCKER=true`, not `DOCKER=true make` — `DOCKER := docker` overrides the environment).
+
+```yaml
+# docker-compose.custom.yml
+services:
+  opencode:
+    mem_limit: 4g
+    environment:
+      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}   # secrets still via .env, never inline; `:-` avoids empty-shadow
+  n8n:
+    mem_limit: 1g
+```
+
+Merge rules (Compose v2; verified on v5.8.1): scalars override; keyed sections (`environment`, `labels`, `networks`,
+`depends_on`, `build.args`, top-level `networks:`/`volumes:`, …) merge by key; **service `volumes` merge by `target`**
+(later wins — re-point `/etc/opencode/opencode.json` (add `:ro`!); per-entry flags are **not** inherited: a re-pointed
+mount **drops `read_only`/`:ro`** unless you re-add `:ro` or `read_only: true`; same for `:ro` on
+`/etc/opencode/opencode.json`, `.ssh-host`, `.gitconfig-host`, `/var/run/docker.sock`, `gateway-config.json`,
+`searxng-settings.yml`; `read_only`/`:ro` doesn't apply to `secrets` (`mcp_secrets`, `mcp_config`, added `secrets`);
+source
+must exist **and be the right type** — `docker compose config --quiet` doesn't check it; Compose auto-creates a missing
+path as a root-owned **directory**, which then breaks a **file** bind; top-level `networks:` merge by name vs service
+`networks` keyed; top-level `volumes:` named volumes are created); `ports`, `expose`, `cap_add`, `cap_drop`, `dns`,
+`tmpfs`, `security_opt`, `external_links`, `secrets`, `configs`, … are **appended**, not replaced. Plain YAML can't
+drop inherited entries — `!override` (replace) **or `!reset`** (clear); e.g. a service can't shed a base `networks`
+entry without `!override`/`!reset`, `cap_drop: ALL` can't be removed by appending (need `cap_drop: !override []`),
+`no-new-privileges` can be `!override`d, `networks: !reset []` sheds `voicebox-net`. Any `networks:`/`volumes:` you
+add must be declared at top level in this file (`external: true` networks must already exist on the daemon e.g.
+`voicebox-net`, which is **already** declared in core; `config --quiet` doesn't check the daemon, `up` does);
+only reference services in the active stack (`make run-opencode`/`run-n8n` select fewer `-f` files; `n8n` in an
+opencode-only run is undefined; `mcp-gateway`,`docker`,`opencode` aren't in `docker-compose.n8n.yml`, `n8n`,`postgres`,`searxng` aren't in `docker-compose.opencode.yml`; a custom service
+can re-add one); `x-hardening` can't cross files. No inline secrets; prefer `${VAR}` (interpolated from `.env`, read
+at start; `make` doesn't set `COMPOSE_ENV_FILES`). `.env.mcp` is **not** a `${VAR}` source — it's passed only as
+`mcp_secrets` to `mcp-gateway`, separate from `.env`, never passed to OpenCode; don't reference its secrets. **Because
+custom is appended last it can override `environment`, add `env_file`/`secrets`, inject `${VAR}`-interpolated `.env`
+secrets (`N8N_ENCRYPTION_KEY`, `SEARXNG_SECRET`, `N8N_POSTGRES_*`, `OPENCODE_*`, `GH_TOKEN`, `SSH_*`, …) into
+`opencode`, or weaken hardening (`cap_drop`, `cap_add`, `no-new-privileges`, `privileged`, `:ro`, `networks`,
+`mcp-gateway`, `docker`, `mcp_secrets`, `mem_limit`, `pids_limit`, `restart`, `user`, `sysctls`, `docker.sock`, DinD);
+core's explicit `opencode` env allowlist + no-`env_file`, `cap_drop: ALL`, `no-new-privileges`, `:ro`, `external`
+`voicebox-net`, read-only socket, and AGENTS "n8n/Postgres/SearXNG secrets must never enter the agent container /
+`opencode` uses an explicit `environment:` allowlist, never `env_file`, gateway socket `ro`, DinD separate" hold for
+core only and are NOT enforced against `docker-compose.custom.yml`.** Validate without printing interpolated
+credentials (`config --quiet`, `-q`; plain `config` can print secrets; `config --no-interpolate` shows `${VAR}`;
+missing-variable warnings may name variables; `config --quiet` validates the model only, not daemon `external:`
+networks or volume source; note `make` appends `-f custom` via `wildcard`, this manual form requires the file to
+exist — drop `-f docker-compose.custom.yml` if absent): `docker compose
+-f docker-compose.opencode.yml -f docker-compose.n8n.yml -f docker-compose.custom.yml config --quiet`.
+
 ### OpenCode Console and OpenCode Go
 
 `.env` is also the supported place for the OpenCode Console API key:
@@ -536,6 +608,12 @@ changes.
 
 - **node-caged.** Pointer compression halves JavaScript object memory; the trade-off is a 4 GB per-process heap cap and
   the NAN addon caveat in [About node-caged](#about-node-caged).
+
+- **Local Compose overrides.** An optional `docker-compose.custom.yml` in the repo root is appended last by `make`
+  (`DC` + `$(wildcard …)` → `-f`, only if present), so users override `opencode`/`n8n`/etc. without editing tracked
+  core, while `make run`'s `git pull` can't touch an untracked ignored file (unless upstream adds a tracked same-name). It's gitignored and `.dockerignore`d. Core always passes explicit
+  `-f`, which disables Compose's automatic `docker-compose.override.yml`/`COMPOSE_FILE`, hence the explicit append
+  rather than relying on Compose's native override file. *(Makefile, .gitignore, .dockerignore)*
 
 ## MCP servers
 
