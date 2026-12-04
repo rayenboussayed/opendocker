@@ -582,8 +582,8 @@ changes.
   `appllama.io/mcp` is not the endpoint). It answers 401 with RFC 9728 resource metadata, so OpenCode's OAuth
   auto-detection applies — leave `oauth` unset (`oauth: true` is rejected by the config schema), and authorize via
   `/mcps` with an Appllama Pro account. It is disabled by default (`"disabled": true`) until you have a Pro account.
-  The two companion skills are installed project-locally for OpenCode in
-  `.agents/skills/`, with `skills-lock.json` pinning the upstream commit. *(opencode.json, .agents/skills/, skills-lock.json)*
+  The two companion skills are installed user-wide for OpenCode under `~/.agents/skills/`, not in this repo; the
+  global lockfile is `~/.agents/.skill-lock.json`. *(opencode.json)*
 
 - **Docker in Docker.** The agent gets a dedicated daemon so its builds and test containers cannot mount or control the
   host directly. The host socket stays in the gateway, which remains host-level access; the DinD daemon is privileged
@@ -742,16 +742,16 @@ that project's `.env` with `DATABASE_URL`.
 `appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp`; `appllama.io/mcp` is the marketing page, not the
 endpoint. It is disabled by default: remove `"disabled": true` from `opencode.json` to enable it (config hot-reloads).
 The server requires Appllama Pro and OAuth: run `/mcps` to authorize after enabling. Access is billed per call
-(`get_credits` is free). The matching skills are installed **project-locally** for OpenCode:
+(`get_credits` is free). The matching skills are installed **user-wide** for OpenCode, outside this repo:
 
 ```
-.agents/skills/appllama-usage              # MCP research playbooks and tool map
-.agents/skills/appllama-app-design-skill   # native mobile design/build bar
-skills-lock.json                           # pins the upstream commit
+~/.agents/skills/appllama-usage              # MCP research playbooks and tool map
+~/.agents/skills/appllama-app-design-skill   # native mobile design/build bar
+~/.agents/.skill-lock.json                   # pins the upstream commit
 ```
 
-Reinstall or update them from this directory with `npx skills@latest add appllama/appllama-skills -a opencode -y`
-(or `npx skills update -y`). They are intentionally a pair: `usage` decides what to study, `app-design-skill` decides
+Reinstall or update them with `npx skills@latest add appllama/appllama-skills -g -a opencode -y`
+(or `npx skills update -g -y`). They are intentionally a pair: `usage` decides what to study, `app-design-skill` decides
 how to build. The skills CLI flagged `appllama-usage` as Snyk MEDIUM risk; review the upstream report before relying
 on it for sensitive work.
 
