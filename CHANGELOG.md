@@ -28,6 +28,10 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Added
 
+- **Appllama MCP and companion skills (opt-in).** `appllama` remote server at `https://mcp.appllama.io/mcp` with OAuth
+  auto-detection, disabled by default until you have a Pro account and authorize with `/mcps`; `voicebox` is also
+  disabled by default. Two project-local skills (`appllama-usage`, `appllama-app-design-skill`) installed under
+  `.agents/skills/` and pinned in `skills-lock.json`. *(opencode.json, .agents/skills/, skills-lock.json, README.md)*
 - Optional gitignored local Compose override `docker-compose.custom.yml`: appended last by `make` (`DC` +
   `$(wildcard …)` → `-f`, only if present; `CUSTOM_COMPOSE=` disables; effective value passed to recursive
   `down`/`clean`), so users override `opencode`/`n8n`/etc. without editing tracked core; `.dockerignore`d; documented

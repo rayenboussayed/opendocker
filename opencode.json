@@ -42,7 +42,8 @@
         "url": "http://voicebox:17493/mcp",
         "headers": {
           "X-Voicebox-Client-Id": "opencode"
-        }
+        },
+        "disabled": true
       },
       "astryx": {
         "type": "remote",
@@ -55,6 +56,11 @@
       "pmndrs": {
         "type": "remote",
         "url": "https://docs.pmnd.rs/api/mcp"
+      },
+      "appllama": {
+        "type": "remote",
+        "url": "https://mcp.appllama.io/mcp",
+        "disabled": true
       },
       "atlassian": {
         "type": "remote",

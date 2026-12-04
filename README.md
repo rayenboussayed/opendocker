@@ -569,6 +569,7 @@ changes.
   `external: true`; voicebox project `voicebox` auto-creates `voicebox_voicebox-net` from non-external `voicebox-net`),
   so OpenCode calls `http://voicebox:17493/mcp` directly. The request arrives on a non-loopback address with no
   `Origin`, so Voicebox's Host/Origin guard needs no override and no host port has to be exposed on all interfaces.
+  The server is disabled by default (`"disabled": true`); enable it after completing the host-side setup.
   *(docker-compose.opencode.yml, opencode.json, voicebox-compose.shared.yml)*
 
 - **Drizzle MCP.** The `mcp` subcommand exists only in Drizzle Kit's `rc`/beta line; `@latest` (0.31.x) exits with
@@ -576,6 +577,13 @@ changes.
   works from any workspace. Drizzle Kit looks for `drizzle.config.*` in the server's working directory — tell the agent
   the config path when it is not in the workspace root, or add a project-level server with `cwd` and
   `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.json)*
+
+- **Appllama MCP + skills.** `appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp` (the marketing page
+  `appllama.io/mcp` is not the endpoint). It answers 401 with RFC 9728 resource metadata, so OpenCode's OAuth
+  auto-detection applies — leave `oauth` unset (`oauth: true` is rejected by the config schema), and authorize via
+  `/mcps` with an Appllama Pro account. It is disabled by default (`"disabled": true`) until you have a Pro account.
+  The two companion skills are installed project-locally for OpenCode in
+  `.agents/skills/`, with `skills-lock.json` pinning the upstream commit. *(opencode.json, .agents/skills/, skills-lock.json)*
 
 - **Docker in Docker.** The agent gets a dedicated daemon so its builds and test containers cannot mount or control the
   host directly. The host socket stays in the gateway, which remains host-level access; the DinD daemon is privileged
@@ -662,7 +670,7 @@ without further confirmation.
 |---|---|---|
 | Docker MCP Gateway | `http://mcp-gateway:8080/mcp` (container), `http://127.0.0.1:8200/mcp` (host) | yes |
 | `gh_grep`, `cloudflare-docs`, `astryx`, `eslint` | direct remote/local | yes |
-| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog | direct remote/local | no, `"disabled": true` |
+| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox | direct remote/local | no, `"disabled": true` |
 
 The gateway runs 19 catalog servers. The original 15 are `sequentialthinking`, `playwright`, `fetch`, `time`,
 `duckduckgo`, `markitdown`, `wikipedia-mcp`, `next-devtools-mcp`, `npm-sentinel`, `memory`, `aws-documentation`,
@@ -711,7 +719,8 @@ cp voicebox-compose.shared.yml /path/to/voicebox/                         # into
 cd /path/to/voicebox && docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
 ```
 
-Then recreate this stack (`make run`) so `opencode` joins `voicebox_voicebox-net`, and verify:
+Then enable the server (remove `"disabled": true` from `opencode.json`) and recreate this stack (`make run`) so
+`opencode` joins `voicebox_voicebox-net`, and verify:
 
 ```bash
 opencode mcp list                                   # expect: ✓ voicebox  connected
@@ -727,6 +736,24 @@ The `X-Voicebox-Client-Id: opencode` header selects the per-client voice binding
 `drizzle-kit@latest` (0.31.x). There is no fixed `cwd`: Drizzle Kit looks for `drizzle.config.*` in the working
 directory, so pass the config path to the agent when it lives in a project subdirectory. `push`/`pull` tools also need
 that project's `.env` with `DATABASE_URL`.
+
+### Appllama MCP (OAuth)
+
+`appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp`; `appllama.io/mcp` is the marketing page, not the
+endpoint. It is disabled by default: remove `"disabled": true` from `opencode.json` to enable it (config hot-reloads).
+The server requires Appllama Pro and OAuth: run `/mcps` to authorize after enabling. Access is billed per call
+(`get_credits` is free). The matching skills are installed **project-locally** for OpenCode:
+
+```
+.agents/skills/appllama-usage              # MCP research playbooks and tool map
+.agents/skills/appllama-app-design-skill   # native mobile design/build bar
+skills-lock.json                           # pins the upstream commit
+```
+
+Reinstall or update them from this directory with `npx skills@latest add appllama/appllama-skills -a opencode -y`
+(or `npx skills update -y`). They are intentionally a pair: `usage` decides what to study, `app-design-skill` decides
+how to build. The skills CLI flagged `appllama-usage` as Snyk MEDIUM risk; review the upstream report before relying
+on it for sensitive work.
 
 Security notes:
 - Ports publish on `127.0.0.1` only; the agent talks to `mcp-gateway` on the internal compose network. The host port
