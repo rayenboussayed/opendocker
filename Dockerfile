@@ -10,20 +10,31 @@ ARG PACKAGES="bash-completion less nano vim-tiny jq yq ripgrep fd-find tree file
   procps htop lsof iputils-ping bind9-dnsutils netcat-openbsd sqlite3 make gh"
 ARG NPM_PACKAGES= PIP_PACKAGES=
 ARG SKILLS_REF=main
+ARG FAST_ANYTHING_VERSION=1.6.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       curl git git-lfs openssh-client socat tini util-linux \
-      python3 python3-pip python3-venv python-is-python3 ${PACKAGES} \
+      python3 python3-pip python3-dev python3-venv python-is-python3 ${PACKAGES} \
+      ca-certificates pkg-config build-essential \
   && rm -rf /var/lib/apt/lists/* \
   && git lfs install --system --skip-repo \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd
 
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component rustfmt,clippy \
+  && rm -rf "${RUSTUP_HOME}/toolchains/stable-*/share/doc"
+
 RUN npm i -g npm@latest \
-  && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" ${NPM_PACKAGES} \
+  && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" "@el4cteo/fast-anything@${FAST_ANYTHING_VERSION}" "@opencode/browse@latest" ${NPM_PACKAGES} \
   && rm -rf "$(npm root -g)/@opencode/cli/node_modules" \
   && python3 -m pip install --break-system-packages --no-cache-dir --upgrade --ignore-installed pip \
   && if [ -n "${PIP_PACKAGES}" ]; then pip install --break-system-packages --no-cache-dir ${PIP_PACKAGES}; fi \
-  && npm cache clean --force
+  && npm cache clean --force \
+  && fast-anything --version \
+  && fast-anything doctor \
+  && browse --version
 
 RUN mkdir -p /opt/opencode-base-skills/find-skills \
   && curl -fsSL --retry 3 \
@@ -34,8 +45,9 @@ RUN mkdir -p /opt/opencode-base-skills/find-skills \
   && mkdir -p /home/opencode/{.ssh,.config/opencode/skills,.local/share/opencode,.local/bin,.cache,workspace} \
   && chmod 700 /home/opencode/.ssh \
   && mkdir -p /etc/opencode && chmod 755 /etc/opencode \
-  && chown -R opencode:opencode /home/opencode \
-  && mkdir -p /tmp/opencode && chown opencode:opencode /tmp/opencode
+  && chown -R opencode:opencode /home/opencode "${RUSTUP_HOME}" "${CARGO_HOME}" \
+  && mkdir -p /tmp/opencode && chown opencode:opencode /tmp/opencode \
+  && for t in cargo rustc rustup rustfmt cargo-fmt cargo-clippy clippy-driver; do ln -sf "${CARGO_HOME}/bin/$t" /usr/local/bin/$t; done
 
 COPY --chmod=0644 ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --chmod=0644 ssh_config /etc/ssh/ssh_config.d/50-opencode.conf
@@ -49,7 +61,7 @@ ENV LANG=C.UTF-8 \
     NPM_CONFIG_PREFIX=/home/opencode/.local \
     NPM_CONFIG_DANGEROUSLY_ALLOW_ALL_SCRIPTS=true \
     PIP_BREAK_SYSTEM_PACKAGES=1 \
-    PATH=/home/opencode/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/usr/local/cargo/bin:/home/opencode/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 WORKDIR /home/opencode/workspace
 EXPOSE 4000

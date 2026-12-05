@@ -1,3 +1,4 @@
 .env
 .env.mcp
 docker-compose.custom.yml
+.fast/

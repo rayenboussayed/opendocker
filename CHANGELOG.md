@@ -28,7 +28,27 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Added
 
-- **Appllama MCP and companion skills (opt-in).** `appllama` remote server at `https://mcp.appllama.io/mcp` with OAuth
+- **Rust toolchain + fast-anything perf loop (free, opt-in, optimize-first).** `Dockerfile` installs rustup
+  stable (`cargo`, `rustc`, `rustfmt`, `clippy` from `https://rust-lang.org/tools/install/`, free) system-wide
+  (`RUSTUP_HOME=/usr/local/rustup`, `CARGO_HOME=/usr/local/cargo`, on `PATH`, chowned to `opencode`) plus hard
+  `apt` deps `ca-certificates`/`pkg-config`/`build-essential`/`python3-dev`, and prebuilt
+  `@el4cteo/fast-anything@1.6.0` (MIT/Apache-2.0, `FAST_ANYTHING_VERSION` pin + `fast-anything doctor` smoke test).
+  Local MCP `fast-anything` (`fast-anything mcp`) added disabled by default; no new secret. Recorded fixtures live
+  in `<proj>/.fast/` (gitignored + dockerignored; use synthetic workloads when sensitive). Agent rule: optimize
+  same-language first, propose Rust port only with measured gap, user decides, `verify`+`check` before `enable`,
+  reversible via `disable`/`FAST_ANYTHING_DISABLE=1`. Project-local perf skills pinned in `skills-lock.json`
+  (`fast-anything`, `rust-performance`, `rust-hot-path`, `python-performance-optimization`, `nodejs-performance`,
+  `node-bench`, `pyroscope`, `writing-for-agents`, `agents-md`).
+  *(Dockerfile, docker-compose.opencode.yml, opencode.json, .gitignore, .dockerignore, AGENTS.md, README.md)*
+- **OpenCode Browse (`@opencode/browse`, free, opt-in, remote-pairing).** `@opencode/browse@latest` (MIT, Node 22+)
+  added to the npm install line in `Dockerfile` (native binary downloaded by the package). `browse` MCP server
+  (`browse mcp`) added disabled by default to `opencode.json`. Lets the agent drive the user's real browser
+  (tabs, logins, extensions) over a Tailscale/WireGuard network: run `browse install --remote` in the container,
+  enter the printed address + one-time code in the Chrome extension on the user's machine. The relay port
+  is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the forwarded DinD range `31000–31099`, no extra
+  port mapping). Everything runs locally — no cloud relay, no external service. Connection is unencrypted by
+  browse itself — use a private network (Tailscale/WireGuard), not the open internet.
+  *(Dockerfile, docker-compose.opencode.yml, opencode.json, AGENTS.md, README.md)*
   auto-detection, disabled by default until you have a Pro account and authorize with `/mcps`; `voicebox` is also
   disabled by default. Two user-wide OpenCode skills (`appllama-usage`, `appllama-app-design-skill`) installed under
   `~/.agents/skills/` and pinned in `~/.agents/.skill-lock.json`, outside the repo. *(opencode.json, README.md)*

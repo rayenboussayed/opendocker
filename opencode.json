@@ -80,6 +80,22 @@
           "@eslint/mcp@latest"
         ]
       },
+      "fast-anything": {
+        "type": "local",
+        "command": [
+          "fast-anything",
+          "mcp"
+        ],
+        "disabled": true
+      },
+      "browse": {
+        "type": "local",
+        "command": [
+          "browse",
+          "mcp"
+        ],
+        "disabled": true
+      },
       "drizzle": {
         "type": "local",
         "command": [

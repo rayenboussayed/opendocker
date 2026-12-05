@@ -1,3 +1,4 @@
 .git
 .env*
 docker-compose.custom.yml
+.fast/

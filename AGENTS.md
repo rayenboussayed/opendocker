@@ -94,7 +94,8 @@ documented, typed, tested (unit / integration / e2e / performance / memory), sec
 redundant code or types, using the right best practices and design patterns. These rules are distilled from
 large-scale agentic engineering write-ups (minimaxir's agentic iteration, "Rewriting Bun in Rust", and
 GitHub's Copilot-runtime-to-Rust migration). They concern *how to drive agents*, not any one language:
-do **not** rewrite projects in Rust unless the user explicitly asks.
+do **not** rewrite projects in Rust unless the user explicitly asks (only exception is the fast-anything
+flow below, still user-gated).
 
 ### Quality bar (non-negotiable)
 
@@ -208,6 +209,16 @@ Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or su
   (disable caching features); always use the project's standard benchmark tool.
 - Guard against regressions, including after refactors; iterate until any regression is gone.
 
+### Performance: optimize-first, Rust-optional (fast-anything)
+
+- Scope: `~/workspace/<project>` only; never `opendocker` itself. If `FAST_ANYTHING_DISABLE=1`, skip this section entirely.
+- Mandatory order: baseline (project's bench tool) -> `scan` -> same-language optimize -> re-`scan`/`bench` -> `port` proposal -> USER DECIDES -> `verify` + `check` -> `enable`, else keep-original.
+- Prefer `keep-same-language-optimized`; propose `migrate-hot-to-Rust` only with measured gap (include baseline numbers, target, e.g. `>=1.2x`). User final decision always; ask explicitly: keep-optimized / port-hot-path / do-nothing.
+- Hard gates: never `enable` without explicit approval; never whole-project migrate (hot path/function only); every `enable` must stay reversible via `disable`; `verify` + `check` must pass before `enable`.
+- Commands: `scan` (find hotspots; `--duration --calibrate --explain --json`), `port` (draft, does not activate), `verify` + `check` (correctness gate), `enable` / `disable` (activate/revert), `bench` (before/after), `report` / `status` (evidence), `doctor` (toolchain), `languages` (eligible targets).
+- Bench inherits rules above, plus: A/A control run first, single run at a time, no `target-cpu=native`/special flags.
+- Refactor contract for any optimize/port: behavior-preserving (tests unchanged, no weakening per Protect-oracle); descriptive names; comments on why at key sections only; follow project standards; optimize for SLoC reduction, never LoC gaming. Report unimplemented ideas as Future-suggestions list, don't build them.
+
 ### Fix the system, not just the symptom
 
 - When a failure mode appears twice, promote it into standing instructions, a skill, an eval, a protected
@@ -240,10 +251,10 @@ Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or su
 
 ## Tools
 
-- Available: Node.js with npm/npx, Python with pip and venv, FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh,
-  jq, yq, ripgrep (`rg`), fd, sqlite3, curl, make, nano/vim.
+- Available: Node.js with npm/npx, Python with pip and venv, Rust via rustup stable (`cargo`, `rustc`, `rustfmt`, `clippy`), `fast-anything` CLI, `browse` CLI (`@opencode/browse`, real-browser MCP), FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh,
+  jq, yq, ripgrep (`rg`), fd, sqlite3, curl, make, nano/vim, plus `build-essential`/`pkg-config` for native builds.
 - You run as the unprivileged `opencode` user (no sudo — see Workspace & persistence).
-- No compilers are available by default. If something needs building, ask the user to add a package to `PACKAGES` and rebuild.
+- Toolchain lives in the image (`CARGO_HOME=/usr/local/cargo`, `RUSTUP_HOME=/usr/local/rustup`, on `PATH`). If something else needs building, ask the user to add a package to `PACKAGES` and rebuild.
 - `yq` is the jq-syntax YAML tool: queries use jq syntax and output JSON unless you add `-y`.
 - Node.js is built with pointer compression: about half the memory, but each process's heap is limited to 4 GB.
   N-API native addons work; addons using the older NAN API (e.g. `better-sqlite3`) can crash. Prefer an N-API
@@ -550,7 +561,7 @@ disabled optional servers. The gateway and OpenCode are defined in `docker-compo
   Playwright, Wikipedia, npm-sentinel, sequentialthinking, fetch, time, duckduckgo, markitdown, next-devtools-mcp, memory,
   AWS documentation, GitHub Official, Context7, DeepWiki and Microsoft Learn; `grafana`, `dockerhub`,
   `mcp-code-interpreter` and `n8n` were added. `memory` was already enabled.
-- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; the rest of `opencode.json` is disabled.
+- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is a disabled local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.json` is disabled.
 
 The gateway URL comes from `MCP_GATEWAY_URL`: Compose sets `http://mcp-gateway:8080/mcp` inside the container; a host
 OpenCode CLI must start with `MCP_GATEWAY_URL=http://127.0.0.1:8200/mcp` in its environment (the background service
@@ -569,6 +580,150 @@ peers. If the gateway shows as disconnected, ask the user to start it (`make run
 `.env.mcp` is not passed to OpenCode and must not contain application secrets such as `OPENCODE_API_KEY`. GitHub Official
 can write to repositories the token can reach, and agent permissions are allow-all, so do not issue broader GitHub
 tokens than needed.
+
+## Real browser (browse) — local only, no external service
+
+`browse` (`@opencode/browse`, MIT, Node 22+) is a native MCP server + relay that lets the agent drive the user's
+**real** browser — their tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
+network capture. It is installed free in the image (npm global, native binary downloaded by the package). The
+`browse` MCP server is disabled by default (`"disabled": true` in `opencode.json`); enable it after pairing.
+
+The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the forwarded DinD range
+`31000–31099`, so no extra port mapping is needed). Everything runs on the same machine — no cloud relay,
+no external service, no tunnel.
+
+### How the AI should guide the user to set it up
+
+When the user asks to use their real browser, or when a task requires interacting with a logged-in site,
+walk them through these steps **in order**. Do not skip steps or combine them.
+
+1. **Check the image is current.** Verify `browse --version` works in the container. If it doesn't, the
+   image needs rebuilding (`make build` or `docker compose build opencode`).
+
+2. **Start the relay in remote mode.** Run in the container shell:
+   ```bash
+   browse install --remote
+   ```
+   This listens on all network interfaces (needed because the browser is on the host, not in the
+   container) and prints the machine's address plus a one-time pairing code (good for 10 minutes).
+
+   Alternatively, if browse is already installed:
+   ```bash
+   browse set hostname 0.0.0.0
+   browse pair
+   ```
+
+3. **Pair the browser.** In the user's browser (Chrome, Edge, Brave, Arc, Helium, Vivaldi, Opera or
+   Chromium with the browse extension installed):
+   - Open the browse setup page
+   - Choose **Connect an agent on another computer**
+   - Enter the address printed in step 2 and the pairing code
+   - Or use **Relay address** and **Pairing code** under **advanced** on the extension's options page
+
+   The user must install the Chrome extension first:
+   https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdjg
+
+4. **Enable the MCP server.** Remove `"disabled": true` from the `browse` entry in `opencode.json`
+   (config hot-reloads). Then restart OpenCode so it loads the new MCP server.
+
+5. **Verify.** Run `browse status` — it shows the install, relay, extension and pairing state, and says
+   what to do if the extension is missing, unpaired, closed or out of date.
+
+6. **Test.** Ask the agent to do something simple, e.g. "open news.ycombinator.com and tell me the top
+   story."
+
+### How the AI should use browse once paired
+
+- Tabs are the handle: `navigate` without a `tab` opens a new background tab and returns its id; every
+  other call passes that `tab`.
+- Use `snapshot` to get a compact outline of the page with refs (`e12`) for `click`, `fill`, `type`, etc.
+- `screenshot` captures the viewport, full page, an element or a rectangle.
+- `network` and `console` capture a tab's traffic (credentials redacted) or console messages/errors.
+- `recording` records a tab to a video file.
+- `handoff` asks the user to do something only a person can do (login, 2FA, payment); the tab shows a
+  small card and the agent continues once the user clicks **Continue**.
+- `tabs` lists, opens or closes tabs; `group` closes a whole group.
+- `settings` reads or changes browser settings when the user asks.
+- `status` shows the relay, browsers, pairing state and what to do next.
+- `execute` (for non-OpenCode clients) runs JavaScript with a Playwright-style `page` object.
+
+The relay decides by the client's name which tools to expose; OpenCode gets the plain tools. Other MCP
+clients get `execute`, `status` and `tabs`.
+
+### Security model (important for the AI to understand)
+
+- The relay listens on `127.0.0.1` only by default; `--remote` / `set hostname 0.0.0.0` opens it to the
+  network (needed for container↔host). Even then, only the extension link is reachable from other
+  computers — the HTTP API stays on `127.0.0.1`.
+- Every request to the relay needs the token in `~/.local/share/browse/relay-token` (readable only by the
+  user). The MCP server and CLI read it automatically.
+- Pairing codes work once within 10 minutes; 5 wrong codes in a row void every pending one. A browser
+  exchanges the code for its own key over ECDH — neither the code nor the key crosses the connection.
+- `execute` is sandboxed in QuickJS with CPU/memory/time limits, no Node/network/file access beyond file
+  roots.
+- CDP guardrails refuse clearing cookies/cache/site data, closing the browser and changing site
+  permissions.
+- `allowedOrigins` limits navigations; `readOnly` refuses clicks/typing/filling on a tab.
+- Guardrails, not a data boundary: treat code an agent runs as code running as the user.
+
+### Useful commands
+
+| Command | Purpose |
+|---|---|
+| `browse --version` | Installed version |
+| `browse status` | Install, relay, extension, pairing state + next steps |
+| `browse install --remote` | Listen on all networks, print address + pairing code |
+| `browse set hostname 0.0.0.0` | Open relay to the network (after install) |
+| `browse set hostname 127.0.0.1` | Back to this computer only |
+| `browse pair` | Print a one-time pairing code (`XXXX-XXXX`, 10 min) |
+| `browse pair --list` | Show paired browsers |
+| `browse pair --revoke <browser>` | Unpair a browser |
+| `browse tools` | List all available tools |
+| `browse <tool> --help` | Show a tool's options |
+| `browse update` | Update now |
+| `browse update --check` | Check for updates only |
+| `browse uninstall` | Remove browse from all agent configs, stop relay, delete binary |
+| `browse firefox` | Connect real Firefox profile (beta, WebDriver BiDi, no extension) |
+| `browse disconnect` | Disconnect a directly driven browser |
+
+### Environment variables
+
+| Variable | Effect |
+|---|---|
+| `OPENCODE_BROWSER_PORT` | Pin the relay port (no fallback). Set to `31000` in this image (already forwarded) |
+| `OPENCODE_BROWSER_TOOLS` | Which tools clients get: `plain`, `execute` or `all` |
+| `OPENCODE_BROWSER_ALLOW_FOREGROUND` | Let `page.bringToFront()` raise the tab/window |
+| `OPENCODE_BROWSER_ALLOW_ALL_COOKIES` | Let tabs read/write every cookie in the profile |
+| `OPENCODE_BROWSER_ALLOW_ALL_STORAGE` | Let tabs use every site's storage |
+| `OPENCODE_BROWSER_ALLOW_FILE_URLS` | Allow `file:` URLs |
+| `OPENCODE_BROWSER_FILE_ROOTS` | Additional folders tools may read/write |
+| `OPENCODE_BROWSER_AGENT_WINDOW` | `separate` (own window) or `current` (yours) |
+| `OPENCODE_BROWSER_HUMAN_INPUT` | `0` for full speed (overrides options page) |
+| `OPENCODE_BROWSER_IDLE_TAB_TTL_MS` | Idle close time (0 = never) |
+| `OPENCODE_BROWSER_AUTO_UPDATE` | `notify` (tell only), `off` (check but never install), `on` (install, default) |
+| `OPENCODE_BROWSER_EXTENSION_TIMEOUT_MS` | How long to wait for the extension to answer (default 30000) |
+| `OPENCODE_BROWSER_PING_TIMEOUT_MS` | Ping timeout (default 10000) |
+| `OPENCODE_BROWSER_CHALLENGE_WAIT_MS` | Bot challenge wait time (default 15000) |
+
+### Troubleshooting
+
+- **Agent says browse tools are missing**: restart OpenCode (or reload MCP servers) after `browse install`.
+- **"The browser isn't answering"**: raise `OPENCODE_BROWSER_EXTENSION_TIMEOUT_MS` and `OPENCODE_BROWSER_PING_TIMEOUT_MS`.
+- **Extension says not paired / relay refused it**: run `browse install` again, or `browse pair` and enter the code in the extension's options.
+- **Another program on port 19988**: browse takes the next free port from 19990–19997; the extension finds it there. A port held by something that doesn't answer HTTP stops it — stop that program or set `OPENCODE_BROWSER_PORT`.
+- **Logs**: `~/.local/state/browse/logs/relay.log`
+- **Windows Smart App Control**: blocks unsigned `browse.exe`; use the install script or npm instead.
+
+### Official resources
+
+- **Product page**: https://opencode.ai/product/browse
+- **GitHub repo**: https://github.com/anomalyco/browse (MIT license, 1.3k stars)
+- **Chrome extension**: https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdjg
+- **Install script**: `curl -fsSL https://opencode.ai/browse/install | bash`
+- **npm package**: https://www.npmjs.com/package/@opencode/browse
+- **Privacy policy**: https://github.com/anomalyco/browse/blob/dev/store/privacy-policy.md
+- **Releasing docs**: https://github.com/anomalyco/browse/blob/dev/RELEASING.md
+- **Rust layout**: https://github.com/anomalyco/browse/blob/dev/rust/PLAN.md
 
 ## Network
 

@@ -306,6 +306,7 @@ which is ignored and is never passed to OpenCode.
 | `SKILLS_REF` | Build: git ref for the baked-in `find-skills` skill (default `main`) |
 | `NPM_PACKAGES`, `PIP_PACKAGES` | Build: extra global tools |
 | `PACKAGES` | Build: replaces the default Debian package list |
+| `FAST_ANYTHING_VERSION` | Build: `fast-anything` npm pin (default `1.6.0`); `FAST_ANYTHING_DISABLE=1` at runtime bypasses any enabled port |
 
 After editing `.env`, recreate the containers (`make run`, or `docker compose $COMPOSE down` + `up`) — `.env` is read only at start.
 
@@ -420,13 +421,16 @@ This works when `OPENCODE_PASSWORD` is fixed in `.env`; with the default generat
 |---|---|
 | Node.js + npm (latest) | the base image, `platformatic/node-caged:slim` |
 | OpenCode 2 | `npm install -g @opencode/cli@latest` |
+| Rust toolchain (stable via rustup: `cargo`, `rustc`, `rustfmt`, `clippy`) | `https://rust-lang.org/tools/install/` (free, MIT/Apache-2.0) |
+| `fast-anything` CLI (`@el4cteo/fast-anything`, free MIT/Apache-2.0) | `npm install -g @el4cteo/fast-anything@1.6.0` + `fast-anything doctor` smoke test |
 | Docker CLI + `buildx`/`compose` plugins | static binary copied from `docker:cli` at build time |
-| Python 3 + pip + venv | Debian (`apt`) |
+| Python 3 + pip + venv (+ `python3-dev` headers for PyO3 ports) | Debian (`apt`) |
+| C/C++ build tools (`build-essential`, `pkg-config`) + `ca-certificates` | Debian (`apt`, hard deps so a `PACKAGES=` override can't drop the compiler) |
 | FFmpeg + `ffprobe`/`ffplay` | Debian (`apt`) |
 | git, git-lfs, gh, ssh, jq, yq, ripgrep, fd, sqlite3, make, htop, … | Debian (`apt`) |
 
-Exact versions follow the floating base-image tag and Debian release at build time. That's the whole install: one
-`apt-get install` line, npm/pip upgraded to latest, and one npm install for OpenCode.
+Exact versions follow the floating base-image tag and Debian release at build time, except `fast-anything` which is pinned via `FAST_ANYTHING_VERSION` (default `1.6.0`). That's the whole install: one
+`apt-get install` line (+ compiler hard deps), rustup stable, npm/pip upgraded to latest, and npm installs for OpenCode + fast-anything.
 
 ### About node-caged
 
@@ -578,6 +582,17 @@ changes.
   the config path when it is not in the workspace root, or add a project-level server with `cwd` and
   `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.json)*
 
+- **Rust + fast-anything (free, optimize-first).** Both are free (`rustup` stable + `@el4cteo/fast-anything`
+  MIT/Apache-2.0 prebuilt npm binary, pinned via `FAST_ANYTHING_VERSION`). Rust is needed only to `port`/`verify`,
+  not to install or `scan`. The toolchain lives system-wide (`RUSTUP_HOME=/usr/local/rustup`,
+  `CARGO_HOME=/usr/local/cargo`, on `PATH`, chowned to `opencode`) because `~/.cargo`/`~/.local` are ephemeral;
+  `build-essential`/`pkg-config`/`ca-certificates` are hard `apt` deps (outside `${PACKAGES}`) so a `PACKAGES=`
+  override can't drop the compiler. The MCP is local stdio with no secret, disabled by default. Recorded
+  fixtures live in `<proj>/.fast/` (gitignored + dockerignored, can hold real inputs — use synthetic workloads
+  when sensitive). The agent rule is optimize same-language first; Rust port only as a measured proposal with
+  explicit user approval, reversible via `disable`/`FAST_ANYTHING_DISABLE=1`.
+  *(Dockerfile, docker-compose.opencode.yml, opencode.json, .gitignore, .dockerignore, AGENTS.md, README.md)*
+
 - **Appllama MCP + skills.** `appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp` (the marketing page
   `appllama.io/mcp` is not the endpoint). It answers 401 with RFC 9728 resource metadata, so OpenCode's OAuth
   auto-detection applies — leave `oauth` unset (`oauth: true` is rejected by the config schema), and authorize via
@@ -670,7 +685,7 @@ without further confirmation.
 |---|---|---|
 | Docker MCP Gateway | `http://mcp-gateway:8080/mcp` (container), `http://127.0.0.1:8200/mcp` (host) | yes |
 | `gh_grep`, `cloudflare-docs`, `astryx`, `eslint` | direct remote/local | yes |
-| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox | direct remote/local | no, `"disabled": true` |
+| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox, `fast-anything`, `browse` | direct remote/local | no, `"disabled": true` |
 
 The gateway runs 19 catalog servers. The original 15 are `sequentialthinking`, `playwright`, `fetch`, `time`,
 `duckduckgo`, `markitdown`, `wikipedia-mcp`, `next-devtools-mcp`, `npm-sentinel`, `memory`, `aws-documentation`,
@@ -754,6 +769,66 @@ Reinstall or update them with `npx skills@latest add appllama/appllama-skills -g
 (or `npx skills update -g -y`). They are intentionally a pair: `usage` decides what to study, `app-design-skill` decides
 how to build. The skills CLI flagged `appllama-usage` as Snyk MEDIUM risk; review the upstream report before relying
 on it for sensitive work.
+
+### Fast optimization (`fast-anything`, free, opt-in)
+
+`fast-anything` ports only the slowest pure functions to Rust, proves parity on recorded calls, and swaps them in
+reversibly — one function at a time. Installed free in the image (`MIT OR Apache-2.0`, prebuilt npm binary +
+rustup stable toolchain); no key or secret needed. Local MCP `fast-anything` (`fast-anything mcp`, 10 `fast_*`
+tools) is disabled by default: remove `"disabled": true` from `opencode.json` after `fast-anything doctor` passes.
+
+Optimize-first, user decides (never auto-migrate):
+
+```bash
+fast-anything doctor                          # Rust + runtimes + agents must pass
+fast-anything scan -- python app.py            # rank by time x portability (>=2% matters)
+# same-language optimize first, re-scan/bench, then propose a Rust port with numbers
+fast-anything port                             # records real calls -> REVIEW TASK.md (may embed real args)
+fast-anything verify                           # release build + replay every recorded call
+fast-anything enable | disable                 # reversible; FAST_ANYTHING_DISABLE=1 bypasses
+fast-anything bench                            # original vs Rust, with A/A noise control
+fast-anything report                           # .fast/report.md + .fast/report.svg for the PR
+```
+
+Rules: start from `status`/`doctor`; use synthetic/sanitized workloads for `port` (recorded args in
+`.fast/ports/*` can hold private data — never commit `.fast/`, gitignored + dockerignored); approve each step
+separately, especially `enable` (it edits source); keep quality gates green with the port enabled and again with
+`FAST_ANYTHING_DISABLE=1`; rollback via `disable` / `FAST_ANYTHING_DISABLE=1` / `clean --all`. `check --runs 5
+--max-slowdown 3` is the downstream CI gate. Project-local skills (`fast-anything`, `rust-performance`,
+`rust-hot-path`, `python-performance-optimization`, `nodejs-performance`, `node-bench`, `pyroscope`,
+`writing-for-agents`, `agents-md`) are pinned in `skills-lock.json`.
+
+### Real browser (`browse`, free, opt-in, remote-pairing)
+
+`@opencode/browse` (MIT, Node 22+) is a native MCP server + relay that lets the agent drive your **real**
+browser — your tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
+network capture. Installed free in the image (npm global, native binary downloaded by the package). The
+`browse` MCP server is disabled by default (`"disabled": true` in `opencode.json`); enable it after
+pairing.
+
+**Agent in container, browser on another computer (the user's laptop):**
+
+1. In the container, open a shell and run `browse install --remote` (or `browse set hostname 0.0.0.0` after
+   installing). It listens on every network and prints this machine's address plus a one-time pairing code
+   (good for 10 minutes).
+2. In the user's browser, open the browse setup page, choose **Connect an agent on another computer**, and
+   enter the address + code (or use **Relay address** / **Pairing code** under **advanced** on the options
+   page).
+3. Remove `"disabled": true` from the `browse` entry in `opencode.json` (config hot-reloads) and restart
+   OpenCode so it loads the new MCP server.
+
+The connection is not encrypted by browse itself — use Tailscale/WireGuard, not the open internet. The HTTP
+API answers on `127.0.0.1` only; only the extension link is reachable from other computers. Five wrong
+codes in a row void every pending one.
+
+The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` in `docker-compose.opencode.yml` (already in
+the forwarded DinD range `31000–31099`, so no extra port mapping is needed). The host browser connects to
+`localhost:31000`.
+
+Useful commands: `browse status` (install/relay/extension/pairing state), `browse pair` (print a code),
+`browse pair --list` / `--revoke <browser>`, `browse tools`, `browse <tool> --help`, `browse update`,
+`browse uninstall`. `OPENCODE_BROWSER_PORT` pins the relay port (no fallback); `OPENCODE_BROWSER_TOOLS`
+selects `plain`/`execute`/`all`. See the upstream docs at https://opencode.ai/product/browse.
 
 Security notes:
 - Ports publish on `127.0.0.1` only; the agent talks to `mcp-gateway` on the internal compose network. The host port
