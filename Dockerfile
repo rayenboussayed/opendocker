@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl git git-lfs openssh-client socat tini util-linux \
       python3 python3-pip python3-dev python3-venv python-is-python3 ${PACKAGES} \
       ca-certificates pkg-config build-essential \
+      yasm nasm ffmpeg libx264-dev libx265-dev libopus-dev libclang-dev clang ninja-build libvpx-dev libasound2-dev \
   && rm -rf /var/lib/apt/lists/* \
   && git lfs install --system --skip-repo \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd
@@ -26,6 +27,9 @@ ENV RUSTUP_HOME=/usr/local/rustup \
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --component rustfmt,clippy \
   && rm -rf "${RUSTUP_HOME}/toolchains/stable-*/share/doc"
 
+RUN cargo install --locked cargo-fframes \
+  && cargo-fframes --version
+
 RUN npm i -g npm@latest \
   && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" "@el4cteo/fast-anything@${FAST_ANYTHING_VERSION:-latest}" "@opencode/browse@latest" ${NPM_PACKAGES} \
   && rm -rf "$(npm root -g)/@opencode/cli/node_modules" \
@@ -34,12 +38,19 @@ RUN npm i -g npm@latest \
   && npm cache clean --force \
   && fast-anything --version \
   && fast-anything doctor \
-  && browse --version
+  && browse --version \
+  && cargo-fframes --version
 
-RUN mkdir -p /opt/opencode-base-skills/find-skills \
+RUN mkdir -p /opt/opencode-base-skills/find-skills /opt/opencode-base-skills/fframes-video/references \
   && curl -fsSL --retry 3 \
        "https://raw.githubusercontent.com/vercel-labs/skills/${SKILLS_REF}/skills/find-skills/SKILL.md" \
        -o /opt/opencode-base-skills/find-skills/SKILL.md \
+  && for f in SKILL.md; do \
+       curl -fsSL --retry 3 "https://raw.githubusercontent.com/dmtrKovalenko/fframes/main/skills/fframes-video/$f" -o "/opt/opencode-base-skills/fframes-video/$f"; \
+     done \
+  && for f in 3d.md api.md audio.md captions.md design.md; do \
+       curl -fsSL --retry 3 "https://raw.githubusercontent.com/dmtrKovalenko/fframes/main/skills/fframes-video/references/$f" -o "/opt/opencode-base-skills/fframes-video/references/$f"; \
+     done \
   && chmod -R a+rX /opt/opencode-base-skills \
   && useradd -m -u 1000 -U -s /bin/bash opencode \
   && mkdir -p /home/opencode/{.ssh,.config/opencode/skills,.local/share/opencode,.local/bin,.cache,workspace} \

@@ -77,6 +77,17 @@ seed_base_skill() {
   log "seeded find-skills"
 }
 
+seed_fframes_skill() {
+  local src=/opt/opencode-base-skills/fframes-video
+  local dir="$H/.config/opencode/skills/fframes-video"
+  [ -d "$src" ] || return 0
+  [ -f "$dir/SKILL.md" ] && return 0
+  mkdir -p "$dir"
+  cp -a "$src/." "$dir/"
+  chown -R "$UID_N:$GID_N" "$dir"
+  log "seeded fframes-video skill"
+}
+
 configure_signing() {
   local k="$GIT_SIGNING_KEY" signing="" pub="" agent_keys="" p email
   [ -n "${SSH_AUTH_SOCK:-}" ] && agent_keys="$(ssh-add -L 2>/dev/null | grep -v '^The agent' || true)"
@@ -159,6 +170,7 @@ if [ "$(id -u)" = 0 ]; then
   stage_public_ssh_files
   chown -R "$UID_N:$GID_N" "$H/.ssh"
   seed_base_skill
+  seed_fframes_skill
   case "${HOST_HOME:-}" in
     ""|/|"$H") ;;
     /*)

@@ -348,6 +348,13 @@ project standards, optimize for SLoC reduction (never LoC gaming). Report unimpl
   `cargo-deny`, `cargo-audit`, `cargo-mutants`, `cargo-fuzz`, `cargo-vet`, `cargo-verus` (Verus),
   `miri` (nightly), `rust-toolchain.toml` pinning. Verus: https://github.com/verus-lang/verus,
   https://www.amazon.science/blog/developing-provably-correct-rust-code-with-verus.
+- `cargo-fframes` (`@dmtrKovalenko/fframes`, MIT, Rust + Skia GPU + ffmpeg): programmatic video
+  rendering framework ("video vibe coding"). Install: `cargo install --locked cargo-fframes`. New
+  project: `cargo fframes new <name> --format landscape|portrait|square|uhd --fps 30 --yes`.
+  Commands: `F timeline`, `F inspect`, `F strip`, `F frame`, `F onion`, `F preview`, `F render`,
+  `F audio analyze/at/render`. Skill: `fframes-video` (seeded in
+  `~/.config/opencode/skills/fframes-video/`, references: design.md, api.md, audio.md, 3d.md,
+  captions.md). Docs: https://github.com/dmtrKovalenko/fframes.
 - You run as the unprivileged `opencode` user (no sudo — see Workspace & persistence).
 - Toolchain lives in the image (`CARGO_HOME=/usr/local/cargo`, `RUSTUP_HOME=/usr/local/rustup`, on `PATH`). If something else needs building, ask the user to add a package to `PACKAGES` and rebuild.
 - `yq` is the jq-syntax YAML tool: queries use jq syntax and output JSON unless you add `-y`.
@@ -825,6 +832,58 @@ clients get `execute`, `status` and `tabs`.
 - **Privacy policy**: https://github.com/anomalyco/browse/blob/dev/store/privacy-policy.md
 - **Releasing docs**: https://github.com/anomalyco/browse/blob/dev/RELEASING.md
 - **Rust layout**: https://github.com/anomalyco/browse/blob/dev/rust/PLAN.md
+
+## Programmatic video (fframes) — Rust, Skia GPU, ffmpeg
+
+`fframes` (https://github.com/dmtrKovalenko/fframes) is a Rust library + CLI for rendering video
+from code: a `Video` struct implements `render_frame(frame) -> Svgr` returning an SVG tree built
+with the `svgr!` macro. Scenes split the timeline, `timeline!` and springs animate values, an
+audio map places sound, and ffmpeg encodes the result. It is 30x+ faster than Remotion and is
+designed for AI-agent iteration (real-time preview, frame/contact-sheet inspection, loudness
+checks). The `cargo-fframes` CLI and the `fframes-video` skill are installed by default in this
+image.
+
+### How the AI should use it
+
+- Load the skill first: `skill({"id": "fframes-video"})` — it contains the full workflow, design
+  rules, API, audio, 3D and captions references. Read `references/design.md` before designing,
+  `references/api.md` while writing code, `references/audio.md` for sound, `references/3d.md` for
+  3D shots, `references/captions.md` for subtitles/lyrics.
+- Create a project: `cargo fframes new <name> --format landscape|portrait|square|uhd --fps 30 --yes`
+  (use `--backend cpu` only when no GPU). Update `cargo-fframes` before scaffolding a new video.
+- Use the Skia GPU backend (default) for ~10x faster renders and the real-time `preview` window.
+- Define `F() { cargo run --release -- "$@"; }` in the project; use `F inspect`, `F strip`,
+  `F frame`, `F onion`, `F timeline`, `F preview`, `F render`, `F audio analyze`.
+- Do not write tests for fframes videos; validate with `inspect`, frames, contact sheets, audio
+  checks and the native preview. `inspect --fail-on warning` must pass before finishing.
+- Keep `--release`; debug builds render many times slower.
+- System deps (baked into image): yasm, nasm, ffmpeg, libx264/x265/opus/vpx dev, libclang-dev,
+  clang, ninja-build, libasound2-dev. If a build fails in `ffmpeg-sys-fframes` or skia-bindings,
+  check these are present.
+
+### Useful commands
+
+| Command | Purpose |
+|---|---|
+| `cargo-fframes --version` | Installed version |
+| `cargo fframes new <name> ...` | Scaffold a project |
+| `cargo fframes new` options | `--template single-scene\|multi-scene`, `--format`, `--fps`, `--title`, `--backend`, `--dir`, `--git`, `--yes` |
+| `F inspect [RANGE]` | Find problems (missing media, cut-off text, bad SVG) |
+| `F strip [RANGE] -n N` | Contact sheet for layout/rhythm/motion |
+| `F frame TIMES` | Full-size PNGs for detail checks |
+| `F onion RANGE -n N` | Movement trajectory/easing |
+| `F timeline` | Scenes, durations, audio tracks |
+| `F preview [TIME]` | Real-time window with sound |
+| `F render [RANGE] -o out.mp4` | Encode (use `--draft` for half-res) |
+| `F audio analyze` | LUFS, true peak, clipping, silence |
+
+### Official resources
+
+- **GitHub repo**: https://github.com/dmtrKovalenko/fframes (MIT)
+- **Skill**: https://www.skills.sh/dmtrkovalenko/fframes/fframes-video
+- **Skill source**: https://github.com/dmtrKovalenko/fframes/blob/main/skills/fframes-video/SKILL.md
+- **README**: https://raw.githubusercontent.com/dmtrKovalenko/fframes/main/README.md
+
 
 ## Network
 

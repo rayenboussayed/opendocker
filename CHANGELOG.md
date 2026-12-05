@@ -10,6 +10,15 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ## [Unreleased]
 
+### Added
+
+- **fframes programmatic video toolchain (`@dmtrKovalenko/fframes`).** `cargo-fframes` CLI installed
+  by default in the image (`cargo install --locked cargo-fframes`) with its system deps (yasm, nasm,
+  ffmpeg, libx264/x265/opus/vpx dev, libclang-dev, clang, ninja-build, libasound2-dev). The
+  `fframes-video` skill (SKILL.md + references/design.md, api.md, audio.md, 3d.md, captions.md)
+  is seeded by default into `~/.config/opencode/skills/fframes-video/` via the entrypoint.
+  *(Dockerfile, entrypoint.sh, AGENTS.md)*
+
 ### Changed
 
 - **fast-anything now always installs the latest version.** `Dockerfile` default `FAST_ANYTHING_VERSION` changed
