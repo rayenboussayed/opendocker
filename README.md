@@ -306,7 +306,7 @@ which is ignored and is never passed to OpenCode.
 | `SKILLS_REF` | Build: git ref for the baked-in `find-skills` skill (default `main`) |
 | `NPM_PACKAGES`, `PIP_PACKAGES` | Build: extra global tools |
 | `PACKAGES` | Build: replaces the default Debian package list |
-| `FAST_ANYTHING_VERSION` | Build: `fast-anything` npm pin (default `1.6.0`); `FAST_ANYTHING_DISABLE=1` at runtime bypasses any enabled port |
+| `FAST_ANYTHING_VERSION` | Build: `fast-anything` npm pin (default `latest`); `FAST_ANYTHING_DISABLE=1` at runtime bypasses any enabled port |
 
 After editing `.env`, recreate the containers (`make run`, or `docker compose $COMPOSE down` + `up`) — `.env` is read only at start.
 
@@ -422,14 +422,14 @@ This works when `OPENCODE_PASSWORD` is fixed in `.env`; with the default generat
 | Node.js + npm (latest) | the base image, `platformatic/node-caged:slim` |
 | OpenCode 2 | `npm install -g @opencode/cli@latest` |
 | Rust toolchain (stable via rustup: `cargo`, `rustc`, `rustfmt`, `clippy`) | `https://rust-lang.org/tools/install/` (free, MIT/Apache-2.0) |
-| `fast-anything` CLI (`@el4cteo/fast-anything`, free MIT/Apache-2.0) | `npm install -g @el4cteo/fast-anything@1.6.0` + `fast-anything doctor` smoke test |
+| `fast-anything` CLI (`@el4cteo/fast-anything`, free MIT/Apache-2.0) | `npm install -g @el4cteo/fast-anything@latest` + `fast-anything doctor` smoke test |
 | Docker CLI + `buildx`/`compose` plugins | static binary copied from `docker:cli` at build time |
 | Python 3 + pip + venv (+ `python3-dev` headers for PyO3 ports) | Debian (`apt`) |
 | C/C++ build tools (`build-essential`, `pkg-config`) + `ca-certificates` | Debian (`apt`, hard deps so a `PACKAGES=` override can't drop the compiler) |
 | FFmpeg + `ffprobe`/`ffplay` | Debian (`apt`) |
 | git, git-lfs, gh, ssh, jq, yq, ripgrep, fd, sqlite3, make, htop, … | Debian (`apt`) |
 
-Exact versions follow the floating base-image tag and Debian release at build time, except `fast-anything` which is pinned via `FAST_ANYTHING_VERSION` (default `1.6.0`). That's the whole install: one
+Exact versions follow the floating base-image tag and Debian release at build time, except `fast-anything` which is pinned via `FAST_ANYTHING_VERSION` (default `latest`). That's the whole install: one
 `apt-get install` line (+ compiler hard deps), rustup stable, npm/pip upgraded to latest, and npm installs for OpenCode + fast-anything.
 
 ### About node-caged
@@ -685,7 +685,8 @@ without further confirmation.
 |---|---|---|
 | Docker MCP Gateway | `http://mcp-gateway:8080/mcp` (container), `http://127.0.0.1:8200/mcp` (host) | yes |
 | `gh_grep`, `cloudflare-docs`, `astryx`, `eslint` | direct remote/local | yes |
-| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox, `fast-anything`, `browse` | direct remote/local | no, `"disabled": true` |
+| Linear, Notion, Atlassian, Sentry, Figma, Supabase, Neon, Vercel, Cloudflare API, Stripe, PostHog, Appllama, Voicebox, `fast-anything` | direct remote/local | no, `"disabled": true` |
+| `browse` | direct local | yes, enabled by default |
 
 The gateway runs 19 catalog servers. The original 15 are `sequentialthinking`, `playwright`, `fetch`, `time`,
 `duckduckgo`, `markitdown`, `wikipedia-mcp`, `next-devtools-mcp`, `npm-sentinel`, `memory`, `aws-documentation`,
@@ -803,8 +804,8 @@ separately, especially `enable` (it edits source); keep quality gates green with
 `@opencode/browse` (MIT, Node 22+) is a native MCP server + relay that lets the agent drive your **real**
 browser — your tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
 network capture. Installed free in the image (npm global, native binary downloaded by the package). The
-`browse` MCP server is disabled by default (`"disabled": true` in `opencode.json`); enable it after
-pairing.
+`browse` MCP server is **enabled by default** in `opencode.json` (no `"disabled": true`); pairing
+with the host browser is still required before use.
 
 **Agent in container, browser on another computer (the user's laptop):**
 
@@ -814,8 +815,8 @@ pairing.
 2. In the user's browser, open the browse setup page, choose **Connect an agent on another computer**, and
    enter the address + code (or use **Relay address** / **Pairing code** under **advanced** on the options
    page).
-3. Remove `"disabled": true` from the `browse` entry in `opencode.json` (config hot-reloads) and restart
-   OpenCode so it loads the new MCP server.
+3. The `browse` entry in `opencode.json` ships enabled by default (no `"disabled": true`); config
+   hot-reloads. Restart OpenCode if it was already running so it loads the MCP server.
 
 The connection is not encrypted by browse itself — use Tailscale/WireGuard, not the open internet. The HTTP
 API answers on `127.0.0.1` only; only the extension link is reachable from other computers. Five wrong

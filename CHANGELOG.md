@@ -12,6 +12,13 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **fast-anything now always installs the latest version.** `Dockerfile` default `FAST_ANYTHING_VERSION` changed
+  from the pinned `1.6.0` to `latest` (`@el4cteo/fast-anything@latest`); the npm install line uses
+  `${FAST_ANYTHING_VERSION:-latest}` so an empty/unset build arg still resolves to the latest release. The
+  `FAST_ANYTHING_VERSION` build arg remains overridable. *(Dockerfile, README.md)*
+- **OpenCode Browser (`browse`) enabled by default.** Removed `"disabled": true` from the `browse` entry in
+  `opencode.json` so the MCP server ships enabled; pairing with the host browser is still required before use.
+  *(opencode.json, AGENTS.md, README.md)*
 - **Voicebox MCP network renamed `voicebox-net` → `voicebox_voicebox-net`.** `docker-compose.opencode.yml`
   `networks.voicebox-net` keeps the `voicebox-net` key but `name: voicebox_voicebox-net`, `external: true`. OpenCode
   reuses voicebox's own project-prefixed network (`voicebox` project + `voicebox-net` ⇒ `voicebox_voicebox-net`;
@@ -32,7 +39,7 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   stable (`cargo`, `rustc`, `rustfmt`, `clippy` from `https://rust-lang.org/tools/install/`, free) system-wide
   (`RUSTUP_HOME=/usr/local/rustup`, `CARGO_HOME=/usr/local/cargo`, on `PATH`, chowned to `opencode`) plus hard
   `apt` deps `ca-certificates`/`pkg-config`/`build-essential`/`python3-dev`, and prebuilt
-  `@el4cteo/fast-anything@1.6.0` (MIT/Apache-2.0, `FAST_ANYTHING_VERSION` pin + `fast-anything doctor` smoke test).
+  `@el4cteo/fast-anything@latest` (MIT/Apache-2.0, `FAST_ANYTHING_VERSION` pin + `fast-anything doctor` smoke test).
   Local MCP `fast-anything` (`fast-anything mcp`) added disabled by default; no new secret. Recorded fixtures live
   in `<proj>/.fast/` (gitignored + dockerignored; use synthetic workloads when sensitive). Agent rule: optimize
   same-language first, propose Rust port only with measured gap, user decides, `verify`+`check` before `enable`,

@@ -10,7 +10,7 @@ ARG PACKAGES="bash-completion less nano vim-tiny jq yq ripgrep fd-find tree file
   procps htop lsof iputils-ping bind9-dnsutils netcat-openbsd sqlite3 make gh"
 ARG NPM_PACKAGES= PIP_PACKAGES=
 ARG SKILLS_REF=main
-ARG FAST_ANYTHING_VERSION=1.6.0
+ARG FAST_ANYTHING_VERSION=latest
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       curl git git-lfs openssh-client socat tini util-linux \
@@ -27,7 +27,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --pr
   && rm -rf "${RUSTUP_HOME}/toolchains/stable-*/share/doc"
 
 RUN npm i -g npm@latest \
-  && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" "@el4cteo/fast-anything@${FAST_ANYTHING_VERSION}" "@opencode/browse@latest" ${NPM_PACKAGES} \
+  && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" "@el4cteo/fast-anything@${FAST_ANYTHING_VERSION:-latest}" "@opencode/browse@latest" ${NPM_PACKAGES} \
   && rm -rf "$(npm root -g)/@opencode/cli/node_modules" \
   && python3 -m pip install --break-system-packages --no-cache-dir --upgrade --ignore-installed pip \
   && if [ -n "${PIP_PACKAGES}" ]; then pip install --break-system-packages --no-cache-dir ${PIP_PACKAGES}; fi \

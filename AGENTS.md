@@ -661,7 +661,7 @@ disabled optional servers. The gateway and OpenCode are defined in `docker-compo
   Playwright, Wikipedia, npm-sentinel, sequentialthinking, fetch, time, duckduckgo, markitdown, next-devtools-mcp, memory,
   AWS documentation, GitHub Official, Context7, DeepWiki and Microsoft Learn; `grafana`, `dockerhub`,
   `mcp-code-interpreter` and `n8n` were added. `memory` was already enabled.
-- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is a disabled local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.json` is disabled.
+- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is an **enabled** local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.json` is disabled.
 
 The gateway URL comes from `MCP_GATEWAY_URL`: Compose sets `http://mcp-gateway:8080/mcp` inside the container; a host
 OpenCode CLI must start with `MCP_GATEWAY_URL=http://127.0.0.1:8200/mcp` in its environment (the background service
@@ -686,7 +686,7 @@ tokens than needed.
 `browse` (`@opencode/browse`, MIT, Node 22+) is a native MCP server + relay that lets the agent drive the user's
 **real** browser — their tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
 network capture. It is installed free in the image (npm global, native binary downloaded by the package). The
-`browse` MCP server is disabled by default (`"disabled": true` in `opencode.json`); enable it after pairing.
+`browse` MCP server is **enabled by default** in `opencode.json` (no `"disabled": true`); pairing with the host browser is still required before use (see setup steps below).
 
 The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the forwarded DinD range
 `31000–31099`, so no extra port mapping is needed). Everything runs on the same machine — no cloud relay,
@@ -723,8 +723,9 @@ walk them through these steps **in order**. Do not skip steps or combine them.
    The user must install the Chrome extension first:
    https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdjg
 
-4. **Enable the MCP server.** Remove `"disabled": true` from the `browse` entry in `opencode.json`
-   (config hot-reloads). Then restart OpenCode so it loads the new MCP server.
+4. **MCP server is already enabled.** The `browse` entry in `opencode.json` ships enabled by default
+   (no `"disabled": true`); config hot-reloads. Restart OpenCode if it was already running so it
+   loads the MCP server.
 
 5. **Verify.** Run `browse status` — it shows the install, relay, extension and pairing state, and says
    what to do if the extension is missing, unpaired, closed or out of date.

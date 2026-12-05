@@ -93,8 +93,7 @@
         "command": [
           "browse",
           "mcp"
-        ],
-        "disabled": true
+        ]
       },
       "drizzle": {
         "type": "local",
