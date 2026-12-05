@@ -115,6 +115,15 @@ add them project-locally (`venv` + `pyproject.toml`, `package.json` devDeps), ne
 them green in this order: `lint -> typecheck -> dead-code/dep-audit -> test + coverage -> security audit`.
 Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or suppressions without consent).
 
+**All errors and warnings produced by these tools MUST be solved — never skip, suppress, ignore, or
+waive them.** Zero errors and zero warnings is the gate. Do not use `--no-verify`, `# type: ignore`,
+`#[allow(...)]`, `eslint-disable`, `@ts-ignore`, `#[allow(dead_code)]`, or any other suppression
+mechanism to make a gate pass. If a tool reports a finding, fix the underlying code (or fix the tool
+config with justification) until the gate is clean. Warnings are not optional — they are treated as
+errors (`-D warnings` for clippy/ruff/mypy/eslint/tsc). If a finding is a false positive, document
+why in a code comment and get explicit user consent before adding a narrowly scoped allow with a
+tracking issue; never blanket-allow.
+
 - **Python (all required; add stronger same-purpose tools, never weaker):** `ruff check` + `ruff format`,
   `mypy --strict` (`disallow_any_generics`, `disallow_untyped_defs`, `warn_return_any`,
   `warn_unused_ignores`; no explicit `Any`, `Never`/`NoReturn` only for non-returning functions),
@@ -636,6 +645,11 @@ status run `opencode mcp list` yourself from `~/workspace`; ask the user only if
 - Disable host key checking, or bypass commit/tag signing with `--no-gpg-sign` / `--no-verify` without explicit instruction
 - Commit `.env`, `.env.mcp` or any file containing secrets
 - Invent an identity, email or signing key
+- Skip, suppress, or ignore errors/warnings from quality-gate tools (ruff, mypy, eslint, tsc, clippy,
+  rustfmt, cargo audit, cargo deny, knip, vulture, deptry, pip-audit, miri, cargo udeps, cargo
+  machete, cargo mutants, etc.). All findings must be solved; zero errors and zero warnings is the gate.
+  No `--no-verify`, no `# type: ignore`, no `eslint-disable`, no `#[allow(...)]`, no `@ts-ignore`,
+  no coverage lowers, no snapshot/baseline raises, no suppressions without explicit user consent.
 
 ## MCP
 
