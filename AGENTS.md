@@ -107,7 +107,7 @@ flow below, still user-gated).
   patterns and conventions instead of inventing parallel structures.
 - Cover unit, integration, e2e, performance and memory/leak tests where relevant.
 
-### Project quality gates (Python / JS / other)
+### Project quality gates (Python / JS / Rust / other)
 
 Applies to any `~/workspace/<project>` you touch that uses the language — not to `opendocker` itself
 (infra-only: Dockerfile, Compose, entrypoint, `opencode.json`). Missing gate tools are part of the task:
@@ -129,10 +129,90 @@ Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or su
   high/critical), `vitest --coverage` (unit/integration, thresholds `95`) + `playwright test` (e2e;
   `vitest bench` / Playwright tracing for perf/memory). Single tests:
   `vitest run path/to.test.ts -t "name"`, `playwright test file.spec.ts -g "name"`.
+- **Rust (all required; add stronger same-purpose tools, never weaker):** Toolchain via rustup
+  stable (`cargo`, `rustc`, `rustfmt`, `clippy`); pin MSRV in `rust-toolchain.toml` (exact channel,
+  e.g. `channel = "1.100.1"`) and declare `rust-version` in `Cargo.toml`. Gate order (same as
+  Python/JS): `fmt -> clippy -> check -> test+coverage -> dead-code/dep-audit -> security -> verify`.
+  Keep green; never weaken a gate to pass.
+  - Format: `cargo fmt --all -- --check` (`rustfmt.toml` with `edition = "2024"`)
+  - Lint: `cargo clippy --all-targets --all-features -- -D warnings` (lints in `[lints]` table;
+    enable `clippy::unwrap_used`; `#![forbid(unsafe_code)]` in crates that don't need unsafe)
+  - Type/compile: `cargo check --all-targets --all-features`
+  - Tests (unit/integration/e2e/perf/memory): `cargo test --all-features` or `cargo nextest run`
+    (nextest is faster/parallel but does NOT run doctests — run `cargo test --doc` separately;
+    process-per-test breaks in-process shared state). Tiers under
+    `tests/{unit,integration,e2e,performance,memory}/`. Single test:
+    `cargo test -- --test <name>` / `cargo nextest run -E 'test(<name>)'`.
+  - Coverage (>=95%): `cargo llvm-cov --workspace --all-features --fail-under-lines 95`
+    (requires `llvm-tools-preview` component; works with both `cargo test` and nextest)
+  - Dead code: `cargo udeps --all-targets` (unused deps, requires nightly to RUN:
+    `cargo +nightly udeps`) + `cargo machete` (unused in Cargo.toml, text-based, fast)
+  - Dependency check: `cargo deny check` (deny.toml v2 era: no `version` marker; allow-list only
+    for licenses; `advisories`/`bans`/`sources` sections; `cargo deny init` to scaffold).
+    Commit `Cargo.lock`, build with `--locked`.
+  - Security audit: `cargo audit` (RustSec advisory DB); `cargo vet` for human-review records.
+  - Unsafe/UB: `cargo miri test` (requires nightly; UB detector); `// SAFETY:` comments on every
+    unsafe block; wrap in safe APIs; keep unsafe blocks tiny.
+  - Formal verification (Verus): `cargo verus verify` — write specs via `verus!` macro with
+    `requires`/`ensures`/`invariant`/`forall`/`exists`; proves code matches spec for ALL inputs
+    (beyond testing). Install: `cargo install cargo-verus` (binary ships with Verus release from
+    https://github.com/verus-lang/verus/releases; requires Verus-pinned toolchain 1.100.1 via
+    rustup). Verify single file: `./verus file.rs` or `./verus file.rs --compile`. New project:
+    `cargo verus new --bin <name>`. Normal `cargo build`/`cargo test` still work on annotated crates.
+    Reference: https://www.amazon.science/blog/developing-provably-correct-rust-code-with-verus
+  - Mutation testing: `cargo mutants` (test quality gate; `--test-tool nextest`, `--in-diff`,
+    `--shard` for CI)
+  - Fuzzing: `cargo fuzz run <target>` (libFuzzer; requires nightly + C++11 compiler)
+  - Property tests: `proptest` crate in-test
+  - MSRV: pin in `rust-toolchain.toml`; test `cargo +<msrv> test`
+  - Release profile: LTO + `codegen-units = 1` after profiling; `--locked` builds
+  - No redundant code/types: dedup, prune dead code, idiomatic DRY; no explicit `Any`-equivalent
+    (`Box<dyn Any>`); newtypes for IDs, enums not booleans, `#[must_use]` on results,
+    `#[non_exhaustive]` on growing public types, `#[serde(deny_unknown_fields)]` on external types
+  - Rust-specific best practices: prefer `&str`/`&[T]`/`&Path` in signatures (take ownership only
+    when needed); parse untrusted input into typed values at boundary (allowlists, not denylists);
+    cap every untrusted length/body/decompression/recursion; RustCrypto/ring/rustls for crypto,
+    `OsRng` for randomness, `argon2` for passwords; reject `..` and absolute paths (verify with
+    `canonicalize` + `starts_with`); pass args to `Command` with `.arg()` (never build shell strings);
+    `#![forbid(unsafe_code)]` where no unsafe needed.
 - **Other languages:** same five gates must hold (lint/format, strict types, 95%+ tested tiers,
   dead code, dep/security audit). Search equivalents first (`npx skills find <lang> lint typecheck`,
   verify via `SKILL.md` + https://skills.sh/audits, plus websearch), install project-locally, and note
   the chosen mapping in that repo's `README.md`.
+
+### Refactor & best practices (all languages)
+
+Applies to every project touched. The refactor contract: behavior-preserving (tests unchanged, no
+weakening per "Protect the oracle"), descriptive names, comments on *why* at key sections only, follow
+project standards, optimize for SLoC reduction (never LoC gaming). Report unimplemented ideas as a
+"Future suggestions" list — don't build them.
+
+- **Simple, minimal, readable > clever.** Make the smallest change that satisfies the contract. No
+  redundant code or duplicate types: deduplicate, prune dead code, reuse through idiomatic DRY.
+- **Strongly typed compiler + linters as fast feedback loop.** Prefer guarantees enforced by the type
+  system over style guides and manual review. No explicit `any`/`Any`/`Box<dyn Any>`; `unknown`/`never`
+  only with narrowing.
+- **Document decisions in the repo.** Keep docs in sync with code. Follow the project's existing design
+  patterns and conventions instead of inventing parallel structures.
+- **Cover unit/integration/e2e/performance/memory tests** where relevant. Strengthen E2E tests before
+  large changes.
+- **Subagent strategy (7-12 subagents, each with a specific task).** Ask the user which LLM/model to
+  use before spawning. Use cheaper models for exploration, strongest model on main thread for judgment.
+  Give each parallel worker its own worktree/branch; forbid destructive/shared git commands.
+- **Install latest stable packages.** Verify compatibility between packages and sub-dependencies. Update
+  old/legacy APIs to modern ones. Search equivalents first, verify via SKILL.md + https://skills.sh/audits.
+- **Use all available MCPs.** Fetch/update needed skills and use them. Do all searches; think step by step.
+- **Adversarial review:** 1 implementer + 2+ reviewers per change. Reviewer sees only the diff, assumes
+  code is wrong, only job is to find bugs. Iterate review -> fix -> re-review until clean.
+- **Protect the oracle (tests):** Never weaken tests, never delete/change E2E without consent. Never
+  update snapshots, raise baselines, or apply escape-hatch labels without explicit approval.
+- **Refactor pass after feature:** reduce source lines via deduplication/pruning, split oversized files,
+  keep all tests green and zero performance regressions. Target SLoC, not LoC.
+- **Performance & benchmark integrity:** Never run benchmarks in parallel; never game benchmarks — change
+  only the implementation, verify via git diff. Use diverse/adversarial/real-world inputs. No
+  `target-cpu=native` or special flags. Guard against regressions after refactors.
+- **Fix the system, not just the symptom.** When a failure mode appears twice, promote it into standing
+  instructions, a skill, an eval, a protected baseline or a harness check.
 
 ### Operate the control loop, don't "assign and wait"
 
@@ -251,8 +331,14 @@ Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or su
 
 ## Tools
 
-- Available: Node.js with npm/npx, Python with pip and venv, Rust via rustup stable (`cargo`, `rustc`, `rustfmt`, `clippy`), `fast-anything` CLI, `browse` CLI (`@opencode/browse`, real-browser MCP), FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh,
-  jq, yq, ripgrep (`rg`), fd, sqlite3, curl, make, nano/vim, plus `build-essential`/`pkg-config` for native builds.
+- Available: Node.js with npm/npx, Python with pip and venv, Rust via rustup stable (`cargo`, `rustc`,
+  `rustfmt`, `clippy`), `fast-anything` CLI, `browse` CLI (`@opencode/browse`, real-browser MCP),
+  FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh, jq, yq, ripgrep (`rg`), fd, sqlite3,
+  curl, make, nano/vim, plus `build-essential`/`pkg-config` for native builds. Rust quality tools
+  (project-local install via cargo): `cargo-nextest`, `cargo-llvm-cov`, `cargo-udeps`, `cargo-machete`,
+  `cargo-deny`, `cargo-audit`, `cargo-mutants`, `cargo-fuzz`, `cargo-vet`, `cargo-verus` (Verus),
+  `miri` (nightly), `rust-toolchain.toml` pinning. Verus: https://github.com/verus-lang/verus,
+  https://www.amazon.science/blog/developing-provably-correct-rust-code-with-verus.
 - You run as the unprivileged `opencode` user (no sudo — see Workspace & persistence).
 - Toolchain lives in the image (`CARGO_HOME=/usr/local/cargo`, `RUSTUP_HOME=/usr/local/rustup`, on `PATH`). If something else needs building, ask the user to add a package to `PACKAGES` and rebuild.
 - `yq` is the jq-syntax YAML tool: queries use jq syntax and output JSON unless you add `-y`.
