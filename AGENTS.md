@@ -106,6 +106,33 @@ do **not** rewrite projects in Rust unless the user explicitly asks.
   patterns and conventions instead of inventing parallel structures.
 - Cover unit, integration, e2e, performance and memory/leak tests where relevant.
 
+### Project quality gates (Python / JS / other)
+
+Applies to any `~/workspace/<project>` you touch that uses the language — not to `opendocker` itself
+(infra-only: Dockerfile, Compose, entrypoint, `opencode.json`). Missing gate tools are part of the task:
+add them project-locally (`venv` + `pyproject.toml`, `package.json` devDeps), never global-only, and keep
+them green in this order: `lint -> typecheck -> dead-code/dep-audit -> test + coverage -> security audit`.
+Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or suppressions without consent).
+
+- **Python (all required; add stronger same-purpose tools, never weaker):** `ruff check` + `ruff format`,
+  `mypy --strict` (`disallow_any_generics`, `disallow_untyped_defs`, `warn_return_any`,
+  `warn_unused_ignores`; no explicit `Any`, `Never`/`NoReturn` only for non-returning functions),
+  `pytest` tiers `unit/integration/e2e/performance/memory` with `pytest-cov --cov-fail-under=95`,
+  `vulture` (dead code), `deptry` (unused/missing deps), `pip-audit` (vulns). Single test:
+  `pytest path/to/test.py::test_name -vv`.
+- **JS/TS (all required; add stronger same-purpose tools, never weaker):** `typescript` with
+  `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (no explicit `any`;
+  `unknown`/`never` only with narrowing; no `as any`, `@ts-ignore`/`@ts-expect-error`),
+  `eslint` from `https://www.npmjs.com/package/@stackrb/eslint-config` as base, `tsc --noEmit`,
+  `knip` (unused files/exports/deps), package-manager `audit` (`npm`/`pnpm`/`yarn audit`, fail on
+  high/critical), `vitest --coverage` (unit/integration, thresholds `95`) + `playwright test` (e2e;
+  `vitest bench` / Playwright tracing for perf/memory). Single tests:
+  `vitest run path/to.test.ts -t "name"`, `playwright test file.spec.ts -g "name"`.
+- **Other languages:** same five gates must hold (lint/format, strict types, 95%+ tested tiers,
+  dead code, dep/security audit). Search equivalents first (`npx skills find <lang> lint typecheck`,
+  verify via `SKILL.md` + https://skills.sh/audits, plus websearch), install project-locally, and note
+  the chosen mapping in that repo's `README.md`.
+
 ### Operate the control loop, don't "assign and wait"
 
 - Work in loops: task → implement → review → apply feedback → repeat. Inspect results, challenge decisions,
