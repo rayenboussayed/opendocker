@@ -88,6 +88,19 @@ seed_fframes_skill() {
   log "seeded fframes-video skill"
 }
 
+seed_agents_md() {
+  local src=/etc/opencode/AGENTS.md
+  local dir="$H/.config/opencode"
+  local dst="$dir/AGENTS.md"
+  [ -s "$src" ] || { log "WARNING: $src missing or empty - agents will not receive AGENTS.md"; return 0; }
+  [ -s "$dst" ] && return 0
+  mkdir -p "$dir"
+  cp -f "$src" "$dst"
+  chown "$UID_N:$GID_N" "$dst"
+  chmod 0644 "$dst"
+  log "seeded AGENTS.md into $dst"
+}
+
 configure_signing() {
   local k="$GIT_SIGNING_KEY" signing="" pub="" agent_keys="" p email
   [ -n "${SSH_AUTH_SOCK:-}" ] && agent_keys="$(ssh-add -L 2>/dev/null | grep -v '^The agent' || true)"
@@ -171,6 +184,7 @@ if [ "$(id -u)" = 0 ]; then
   chown -R "$UID_N:$GID_N" "$H/.ssh"
   seed_base_skill
   seed_fframes_skill
+  seed_agents_md
   case "${HOST_HOME:-}" in
     ""|/|"$H") ;;
     /*)
@@ -188,6 +202,14 @@ fi
 export HOME="$H"
 start_ssh_agent
 configure_git
+# Fallback: ensure AGENTS.md is injected even if the root branch didn't seed it.
+if [ ! -s "$H/.config/opencode/AGENTS.md" ] && [ -s /etc/opencode/AGENTS.md ]; then
+  mkdir -p "$H/.config/opencode"
+  cp -f /etc/opencode/AGENTS.md "$H/.config/opencode/AGENTS.md"
+  chown "$(id -u):$(id -g)" "$H/.config/opencode/AGENTS.md"
+  chmod 0644 "$H/.config/opencode/AGENTS.md"
+  log "seeded AGENTS.md into $H/.config/opencode/AGENTS.md (fallback)"
+fi
 export OPENCODE_BROWSER_PORT="${OPENCODE_BROWSER_PORT:-31000}"
 ( refresh_skills_snapshot ) > "$H/.local/share/opencode/skills-update.log" 2>&1 &
 log "skills refresh started in background (~/.local/share/opencode/skills-update.log)"

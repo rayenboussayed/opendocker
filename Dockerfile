@@ -63,6 +63,7 @@ RUN mkdir -p /opt/opencode-base-skills/find-skills /opt/opencode-base-skills/ffr
 COPY --chmod=0644 ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --chmod=0644 ssh_config /etc/ssh/ssh_config.d/50-opencode.conf
 COPY --chmod=0644 AGENTS.md opencode.json /etc/opencode/
+RUN test -s /etc/opencode/AGENTS.md && test -s /etc/opencode/opencode.json
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/opencode-entrypoint.sh
 COPY --from=docker-cli --chmod=0755 /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli --chmod=0755 /usr/local/libexec/docker/cli-plugins/ /usr/local/libexec/docker/cli-plugins/
