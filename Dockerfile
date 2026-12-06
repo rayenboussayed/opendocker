@@ -28,7 +28,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --pr
   && rm -rf "${RUSTUP_HOME}/toolchains/stable-*/share/doc"
 
 RUN cargo install --locked cargo-fframes \
-  && cargo-fframes --version
+  && command -v cargo-fframes
 
 RUN npm i -g npm@latest \
   && npm install -g --dangerously-allow-all-scripts "@opencode/cli@latest" "@el4cteo/fast-anything@${FAST_ANYTHING_VERSION:-latest}" "@opencode/browse@latest" ${NPM_PACKAGES} \
@@ -39,7 +39,7 @@ RUN npm i -g npm@latest \
   && fast-anything --version \
   && fast-anything doctor \
   && browse --version \
-  && cargo-fframes --version
+  && command -v cargo-fframes
 
 RUN mkdir -p /opt/opencode-base-skills/find-skills /opt/opencode-base-skills/fframes-video/references \
   && curl -fsSL --retry 3 \
