@@ -4,6 +4,26 @@ You are working in a ready-to-use Debian development environment with Node.js, P
 
 Git transport uses SSH; GitHub operations use `gh`. Both are preconfigured — read this file before touching either.
 
+## ⚠️ DO NOT REINVENT THE WHEEL
+
+**Always prefer pre-existing solutions, libraries, tools, services, MCP servers, skills, packages and
+patterns over custom implementations.** Before writing any new code, component, utility, API, daemon,
+script, template, theme, animation or workflow, you MUST search for an existing implementation that
+already solves the problem and reuse/adapt it. Custom code is a last resort, never the default.
+
+This applies to everything in this environment:
+- **Packages / libraries:** search npm, PyPI, crates.io (and `npx skills find`) before writing from scratch.
+- **MCP servers / tools:** use the preconfigured gateway (`docker-gateway`, `browse`, `gh_grep`,
+  `cloudflare-docs`, `astryx`, `eslint`, `motion`) and any enabled server before hand-rolling HTTP clients or scrapers.
+- **Skills:** use the installed skills (and search for missing ones) before inventing a new workflow.
+- **UI / video / motion:** use the provided design systems, themes, templates, engines (fframes, Remotion,
+  HyperFrames, Blender, etc.) before building a custom renderer.
+- **Infra / services:** use the existing Compose services (n8n, Postgres, SearXNG, DinD) before adding new ones.
+- **Patterns:** follow the project's existing design patterns and conventions; do not create parallel structures.
+
+If you believe a custom implementation is truly required, you must first (a) document what existing
+solutions were considered and why they are insufficient, and (b) get explicit user approval before
+proceeding. "I didn't search" is not an acceptable reason to write custom code.
 ## Additional services
 
 `make run` starts six containers: OpenCode (agent and web UI on port 4000), the Docker MCP gateway (host port
