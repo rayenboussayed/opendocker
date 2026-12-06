@@ -21,6 +21,11 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **OpenCode Browser (`browse`) relay runs in remote mode by default.** The container entrypoint now runs
+  `npx @opencode/browse install --remote --no-open --no-wait` in the background at startup (with
+  `OPENCODE_BROWSER_PORT` defaulting to `31000`), so the relay listens on all interfaces and a pairing code is
+  written to `~/.local/state/browse/install.log` without any manual step. Only browser pairing remains.
+  *(entrypoint.sh, AGENTS.md, README.md)*
 - **fast-anything now always installs the latest version.** `Dockerfile` default `FAST_ANYTHING_VERSION` changed
   from the pinned `1.6.0` to `latest` (`@el4cteo/fast-anything@latest`); the npm install line uses
   `${FAST_ANYTHING_VERSION:-latest}` so an empty/unset build arg still resolves to the latest release. The

@@ -699,6 +699,11 @@ The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the 
 `31000–31099`, so no extra port mapping is needed). Everything runs on the same machine — no cloud relay,
 no external service, no tunnel.
 
+By default the container runs `npx @opencode/browse install --remote` at startup (in the background), so the
+relay listens on all interfaces (remote mode) and a pairing code is printed to
+`~/.local/state/browse/install.log`. No manual `browse install --remote` step is required; only browser pairing
+remains.
+
 ### How the AI should guide the user to set it up
 
 When the user asks to use their real browser, or when a task requires interacting with a logged-in site,
@@ -707,7 +712,9 @@ walk them through these steps **in order**. Do not skip steps or combine them.
 1. **Check the image is current.** Verify `browse --version` works in the container. If it doesn't, the
    image needs rebuilding (`make build` or `docker compose build opencode`).
 
-2. **Start the relay in remote mode.** Run in the container shell:
+2. **Start the relay in remote mode.** This now runs automatically at container startup
+   (`npx @opencode/browse install --remote --no-open --no-wait`); the pairing code is in
+   `~/.local/state/browse/install.log`. To (re)start manually:
    ```bash
    browse install --remote
    ```

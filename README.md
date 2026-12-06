@@ -809,9 +809,11 @@ with the host browser is still required before use.
 
 **Agent in container, browser on another computer (the user's laptop):**
 
-1. In the container, open a shell and run `browse install --remote` (or `browse set hostname 0.0.0.0` after
-   installing). It listens on every network and prints this machine's address plus a one-time pairing code
-   (good for 10 minutes).
+By default the container runs `npx @opencode/browse install --remote` at startup (in the background), so the
+relay is already listening on every network and a pairing code is written to
+`~/.local/state/browse/install.log`. No manual `browse install --remote` step is required.
+
+1. Read the relay address + pairing code from `~/.local/state/browse/install.log` (or run `browse status`).
 2. In the user's browser, open the browse setup page, choose **Connect an agent on another computer**, and
    enter the address + code (or use **Relay address** / **Pairing code** under **advanced** on the options
    page).

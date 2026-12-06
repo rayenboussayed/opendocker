@@ -188,6 +188,13 @@ fi
 export HOME="$H"
 start_ssh_agent
 configure_git
+export OPENCODE_BROWSER_PORT="${OPENCODE_BROWSER_PORT:-31000}"
 ( refresh_skills_snapshot ) > "$H/.local/share/opencode/skills-update.log" 2>&1 &
 log "skills refresh started in background (~/.local/share/opencode/skills-update.log)"
+# Run the OpenCode browser relay in remote mode by default so the host browser can pair.
+if command -v npx >/dev/null 2>&1; then
+  mkdir -p "$H/.local/state/browse/logs"
+  ( npx @opencode/browse install --remote --no-open --no-wait ) > "$H/.local/state/browse/install.log" 2>&1 &
+  log "browse remote install started in background (~/.local/state/browse/install.log)"
+fi
 exec "$@"
