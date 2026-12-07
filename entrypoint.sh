@@ -171,9 +171,7 @@ start_browse_relay() {
          printf '[browse] %s\n' "$line" >&2
          printf '%s\n' "$line" >> "$dir/install.log"
        done; then
-      if [ -n "${OPENCODE_BROWSER_HOST_PORT:-}" ]; then
-        printf '[browse] Host relay address: localhost:%s\n' "$OPENCODE_BROWSER_HOST_PORT" >&2
-      fi
+      printf '[browse] Host relay address: localhost:%s\n' "$OPENCODE_BROWSER_PORT" >&2
     else
       log "WARNING: browse install failed - see $dir/install.log"
     fi

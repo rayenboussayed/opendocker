@@ -76,8 +76,7 @@ services:
       - SSH_PRIVATE_KEY=${SSH_PRIVATE_KEY:-}
       - SSH_AUTH_SOCK=/home/opencode/.ssh/agent/agent.sock
       - MCP_GATEWAY_URL=http://mcp-gateway:8080/mcp
-      - OPENCODE_BROWSER_PORT=31000
-      - OPENCODE_BROWSER_HOST_PORT=${OPENCODE_BROWSER_HOST_PORT:-31100}
+      - OPENCODE_BROWSER_PORT=${OPENCODE_BROWSER_PORT:-31100}
       - DOCKER_HOST=tcp://docker:2375
       - EXA_API_KEY=${EXA_API_KEY:-}
       - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY:-}
@@ -87,7 +86,7 @@ services:
       - POSTHOG_PERSONAL_API_KEY=${POSTHOG_PERSONAL_API_KEY:-}
     ports:
       - "127.0.0.1:4000:4000"
-      - "127.0.0.1:${OPENCODE_BROWSER_HOST_PORT:-31100}:31000"
+      - "127.0.0.1:${OPENCODE_BROWSER_PORT:-31100}:${OPENCODE_BROWSER_PORT:-31100}"
     depends_on:
       mcp-gateway:
         condition: service_started

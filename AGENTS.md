@@ -716,9 +716,10 @@ tokens than needed.
 network capture. It is installed free in the image (npm global, native binary downloaded by the package). The
 `browse` MCP server is **enabled by default** in `opencode.jsonc` (no `"disabled": true`); pairing with the host browser is still required before use (see setup steps below).
 
-The relay listens on `31000` inside the container (`OPENCODE_BROWSER_PORT`) and `docker-compose.opencode.yml`
-publishes it on the host loopback as `127.0.0.1:31100:31000` (the `31000–31099` range belongs to the DinD service).
-The host browser pairs against `localhost:31100`; override the host side with `OPENCODE_BROWSER_HOST_PORT`.
+The relay listens on `31100` inside the container (`OPENCODE_BROWSER_PORT`) and `docker-compose.opencode.yml`
+publishes it on the host loopback as `127.0.0.1:31100:31100` (the `31000–31099` range belongs to the DinD service).
+The host browser pairs against `localhost:31100`. The host and container ports must be the same: browse binds the
+pairing proof to the relay port, so a remapped host port makes every code fail with "wrong pairing code".
 Everything runs on the same machine — no cloud relay, no external service, no tunnel.
 
 By default the container entrypoint runs `browse install --remote --no-open --no-wait` in the background at
@@ -828,8 +829,7 @@ clients get `execute`, `status` and `tabs`.
 
 | Variable | Effect |
 |---|---|
-| `OPENCODE_BROWSER_PORT` | Pin the relay port (no fallback). Set to `31000` in `docker-compose.opencode.yml` |
-| `OPENCODE_BROWSER_HOST_PORT` | Compose-only: host loopback port published to the relay (default `31100`) |
+| `OPENCODE_BROWSER_PORT` | Pin the relay port (no fallback). Set to `31100` in `docker-compose.opencode.yml`; published 1:1 on the host loopback |
 | `OPENCODE_BROWSER_TOOLS` | Which tools clients get: `plain`, `execute` or `all` |
 | `OPENCODE_BROWSER_ALLOW_FOREGROUND` | Let `page.bringToFront()` raise the tab/window |
 | `OPENCODE_BROWSER_ALLOW_ALL_COOKIES` | Let tabs read/write every cookie in the profile |

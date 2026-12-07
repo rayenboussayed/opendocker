@@ -25,13 +25,14 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   (valid JSON, which is also valid JSONC — OpenCode accepts `opencode.json(c)` in `/etc/opencode`). The Dockerfile
   COPY/test and the read-only Compose mount use the new name; docs updated. Earlier entries keep the old name as
   history. *(opencode.jsonc, Dockerfile, docker-compose.opencode.yml, AGENTS.md, README.md)*
-- **`browse` relay output reaches the container log and the relay is published on the host.** The entrypoint
-  runs the image's `browse install --remote --no-open --no-wait` in the background at startup (no per-start
-  `npx` download) and mirrors its output — relay address and one-time pairing code — into the container log with
-  a `[browse]` prefix, next to `~/.local/state/browse/install.log`. Because the `31000–31099` host range belongs
-  to DinD, `docker-compose.opencode.yml` publishes the relay separately as
-  `127.0.0.1:${OPENCODE_BROWSER_HOST_PORT:-31100}` → container `31000`; the host browser pairs against
-  `localhost:31100`. *(entrypoint.sh, docker-compose.opencode.yml, AGENTS.md, README.md)*
+- **`browse` relay output reaches the container log and the relay is published on the host.** The entrypoint runs
+  the image's `browse install --remote --no-open --no-wait` in the background at startup (no per-start `npx`
+  download) and mirrors its output — relay address and one-time pairing code — into the container log with a
+  `[browse]` prefix, next to `~/.local/state/browse/install.log`. The `opencode` service publishes the relay on
+  host loopback as `127.0.0.1:31100:31100` (`OPENCODE_BROWSER_PORT`; the `31000–31099` range belongs to DinD), so
+  the host browser pairs against `localhost:31100`. The host and container ports must match: browse binds the
+  pairing proof to the relay port, so a remapped host port fails with "wrong pairing code". Only browser pairing
+  remains. *(entrypoint.sh, docker-compose.opencode.yml, AGENTS.md, README.md)*
 - **`github_*` SSH keys are loaded into the agent.** The entrypoint now loads every private key named `github_*` from
   the host `~/.ssh` mount in addition to the standard names (`id_ed25519`, `id_rsa`, `id_ecdsa`, `identity`), so
   custom-named GitHub auth and signing keys work without a manual `ssh-add`. *(entrypoint.sh, AGENTS.md, README.md)*

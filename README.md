@@ -827,9 +827,10 @@ The connection is not encrypted by browse itself — use Tailscale/WireGuard, no
 API answers on `127.0.0.1` only; only the extension link is reachable from other computers. Five wrong
 codes in a row void every pending one.
 
-The relay listens on `31000` inside the container (`OPENCODE_BROWSER_PORT`); `docker-compose.opencode.yml` publishes
-it on the host loopback as `127.0.0.1:31100:31000` (the `31000–31099` range belongs to DinD), so the host browser
-pairs against `localhost:31100`. Override the host side with `OPENCODE_BROWSER_HOST_PORT`.
+The relay listens on `31100` inside the container (`OPENCODE_BROWSER_PORT`); `docker-compose.opencode.yml` publishes
+it on the host loopback as `127.0.0.1:31100:31100` (the `31000–31099` range belongs to DinD), so the host browser
+pairs against `localhost:31100`. Host and container ports must match: browse binds the pairing proof to the relay
+port, so a remapped host port fails with "wrong pairing code".
 
 Useful commands: `browse status` (install/relay/extension/pairing state), `browse pair` (print a code),
 `browse pair --list` / `--revoke <browser>`, `browse tools`, `browse <tool> --help`, `browse update`,
