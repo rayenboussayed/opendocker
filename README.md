@@ -1068,8 +1068,8 @@ deletes your sessions and workspace.** Back up first.
   Isolation. `-P` only forwards ports inside the configured DinD range; use an explicit `-p` for fixed ports outside
   it. A very large forwarded range slows Desktop startup.
 - `docker compose exec` opens a root shell; add `-u opencode` to act as the agent.
-- Only the standard key names (`id_ed25519`, `id_rsa`, `id_ecdsa`, `identity`) are loaded into the agent automatically.
-  For a custom-named key, add it yourself after starting the stack:
+- The standard key names (`id_ed25519`, `id_rsa`, `id_ecdsa`, `identity`) and any `github_*` key are loaded into the
+  agent automatically. For another custom-named key, add it yourself after starting the stack:
   `docker compose -f docker-compose.opencode.yml exec -u opencode opencode ssh-add /home/opencode/.ssh-host/<name>`.
 
 ## Learn more

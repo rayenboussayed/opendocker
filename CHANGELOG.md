@@ -32,7 +32,9 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   to DinD, `docker-compose.opencode.yml` publishes the relay separately as
   `127.0.0.1:${OPENCODE_BROWSER_HOST_PORT:-31100}` → container `31000`; the host browser pairs against
   `localhost:31100`. *(entrypoint.sh, docker-compose.opencode.yml, AGENTS.md, README.md)*
-- **fast-anything now always installs the latest version.** `Dockerfile` default `FAST_ANYTHING_VERSION` changed
+- **`github_*` SSH keys are loaded into the agent.** The entrypoint now loads every private key named `github_*` from
+  the host `~/.ssh` mount in addition to the standard names (`id_ed25519`, `id_rsa`, `id_ecdsa`, `identity`), so
+  custom-named GitHub auth and signing keys work without a manual `ssh-add`. *(entrypoint.sh, AGENTS.md, README.md)*
   from the pinned `1.6.0` to `latest` (`@el4cteo/fast-anything@latest`); the npm install line uses
   `${FAST_ANYTHING_VERSION:-latest}` so an empty/unset build arg still resolves to the latest release. The
   `FAST_ANYTHING_VERSION` build arg remains overridable. *(Dockerfile, README.md)*

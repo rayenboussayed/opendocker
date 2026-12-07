@@ -485,10 +485,11 @@ SSH is preconfigured. Use it as-is; don't reconfigure it unless the user asks.
 
 ### Where the keys come from
 
-- At every start, the entrypoint loads private keys from the host's `~/.ssh` (read-only source at `~/.ssh-host`) into
-  an in-container `ssh-agent`. `SSH_PRIVATE_KEY` is piped into the agent on stdin and then unset — no private key is
-  written to the container's writable filesystem. The mounted host keys remain readable by the same UID, so a
-  compromised agent could read them; use a dedicated deploy key where that matters.
+- At every start, the entrypoint loads the standard private keys and any `github_*` key from the host's `~/.ssh`
+  (read-only source at `~/.ssh-host`) into an in-container `ssh-agent`. `SSH_PRIVATE_KEY` is piped into the agent on
+  stdin and then unset — no private key is written to the container's writable filesystem. The mounted host keys
+  remain readable by the same UID, so a compromised agent could read them; use a dedicated deploy key where that
+  matters.
 - Only public files (`*.pub`, `known_hosts*`, `allowed_signers`, `config`) are staged into `~/.ssh` with `~/.ssh` at 700
   and public files at 644. `authorized_keys`, `environment` and directories are not copied.
 - The agent is refreshed at every start: key changes on the host appear after a restart. Files added to `~/.ssh` here

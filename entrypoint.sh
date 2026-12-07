@@ -56,8 +56,10 @@ start_ssh_agent() {
     return 0
   fi
   export SSH_AUTH_SOCK="$sock"
-  for key in "${SSH_HOST_KEYS[@]/#/$H/.ssh-host/}"; do
-    [ -f "$key" ] && ssh-add "$key" >/dev/null 2>&1 && log "loaded $(basename "$key") into ssh-agent"
+  for key in "${SSH_HOST_KEYS[@]/#/$H/.ssh-host/}" "$H/.ssh-host"/github_*; do
+    case "$key" in *.pub) continue ;; esac
+    [ -f "$key" ] || continue
+    if ssh-add "$key" >/dev/null 2>&1; then log "loaded $(basename "$key") into ssh-agent"; fi
   done
   load_env_key
   rm -f "${SSH_HOST_KEYS[@]/#/$H/.ssh/}" "$H/.ssh/.key" "$H/.ssh/.agent-key"
