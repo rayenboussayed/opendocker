@@ -715,14 +715,15 @@ tokens than needed.
 network capture. It is installed free in the image (npm global, native binary downloaded by the package). The
 `browse` MCP server is **enabled by default** in `opencode.jsonc` (no `"disabled": true`); pairing with the host browser is still required before use (see setup steps below).
 
-The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the forwarded DinD range
-`31000–31099`, so no extra port mapping is needed). Everything runs on the same machine — no cloud relay,
-no external service, no tunnel.
+The relay listens on `31000` inside the container (`OPENCODE_BROWSER_PORT`) and `docker-compose.opencode.yml`
+publishes it on the host loopback as `127.0.0.1:31100:31000` (the `31000–31099` range belongs to the DinD service).
+The host browser pairs against `localhost:31100`; override the host side with `OPENCODE_BROWSER_HOST_PORT`.
+Everything runs on the same machine — no cloud relay, no external service, no tunnel.
 
-By default the container runs `npx @opencode/browse install --remote` at startup (in the background), so the
-relay listens on all interfaces (remote mode) and a pairing code is printed to
-`~/.local/state/browse/install.log`. No manual `browse install --remote` step is required; only browser pairing
-remains.
+By default the container entrypoint runs `browse install --remote --no-open --no-wait` in the background at
+startup, so the relay listens on all interfaces and a pairing code is printed to the container log (prefixed
+`[browse]`) and `~/.local/state/browse/install.log`. No manual `browse install --remote` step is required; only
+browser pairing remains. Codes expire after 10 minutes; `browse pair` prints a new one.
 
 ### How the AI should guide the user to set it up
 
@@ -732,8 +733,9 @@ walk them through these steps **in order**. Do not skip steps or combine them.
 1. **Check the image is current.** Verify `browse --version` works in the container. If it doesn't, the
    image needs rebuilding (`make build` or `docker compose build opencode`).
 
-2. **Start the relay in remote mode.** This now runs automatically at container startup
-   (`npx @opencode/browse install --remote --no-open --no-wait`); the pairing code is in
+2. **Start the relay in remote mode.** This runs automatically at container startup
+   (`browse install --remote --no-open --no-wait`); the pairing code is mirrored into the container log
+   (`docker compose -f docker-compose.opencode.yml logs opencode | grep '\[browse\]'`) and
    `~/.local/state/browse/install.log`. To (re)start manually:
    ```bash
    browse install --remote
@@ -751,7 +753,7 @@ walk them through these steps **in order**. Do not skip steps or combine them.
    Chromium with the browse extension installed):
    - Open the browse setup page
    - Choose **Connect an agent on another computer**
-   - Enter the address printed in step 2 and the pairing code
+   - Enter `localhost:31100` as the relay address and the pairing code
    - Or use **Relay address** and **Pairing code** under **advanced** on the extension's options page
 
    The user must install the Chrome extension first:
@@ -825,7 +827,8 @@ clients get `execute`, `status` and `tabs`.
 
 | Variable | Effect |
 |---|---|
-| `OPENCODE_BROWSER_PORT` | Pin the relay port (no fallback). Set to `31000` in this image (already forwarded) |
+| `OPENCODE_BROWSER_PORT` | Pin the relay port (no fallback). Set to `31000` in `docker-compose.opencode.yml` |
+| `OPENCODE_BROWSER_HOST_PORT` | Compose-only: host loopback port published to the relay (default `31100`) |
 | `OPENCODE_BROWSER_TOOLS` | Which tools clients get: `plain`, `execute` or `all` |
 | `OPENCODE_BROWSER_ALLOW_FOREGROUND` | Let `page.bringToFront()` raise the tab/window |
 | `OPENCODE_BROWSER_ALLOW_ALL_COOKIES` | Let tabs read/write every cookie in the profile |
@@ -846,7 +849,9 @@ clients get `execute`, `status` and `tabs`.
 - **"The browser isn't answering"**: raise `OPENCODE_BROWSER_EXTENSION_TIMEOUT_MS` and `OPENCODE_BROWSER_PING_TIMEOUT_MS`.
 - **Extension says not paired / relay refused it**: run `browse install` again, or `browse pair` and enter the code in the extension's options.
 - **Another program on port 19988**: browse takes the next free port from 19990–19997; the extension finds it there. A port held by something that doesn't answer HTTP stops it — stop that program or set `OPENCODE_BROWSER_PORT`.
-- **Logs**: `~/.local/state/browse/logs/relay.log`
+- **Logs**: relay events in `~/.local/state/browse/logs/relay.log`; install/pairing output in the container log
+  (`docker compose -f docker-compose.opencode.yml logs opencode | grep '\[browse\]'`) and
+  `~/.local/state/browse/install.log`.
 - **Windows Smart App Control**: blocks unsigned `browse.exe`; use the install script or npm instead.
 
 ### Official resources

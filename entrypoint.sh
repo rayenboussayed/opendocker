@@ -158,6 +158,27 @@ configure_git() {
   if [ -n "${GIT_SIGNING_KEY:-}" ]; then configure_signing; fi
 }
 
+start_browse_relay() {
+  local dir="$H/.local/state/browse"
+  command -v browse >/dev/null 2>&1 || { log "WARNING: browse is not installed - relay not started"; return 0; }
+  mkdir -p "$dir/logs"
+  : > "$dir/install.log"
+  # Mirror the install output into the container log: it carries the relay address and pairing code.
+  (
+    if browse install --remote --no-open --no-wait 2>&1 | while IFS= read -r line; do
+         printf '[browse] %s\n' "$line" >&2
+         printf '%s\n' "$line" >> "$dir/install.log"
+       done; then
+      if [ -n "${OPENCODE_BROWSER_HOST_PORT:-}" ]; then
+        printf '[browse] Host relay address: localhost:%s\n' "$OPENCODE_BROWSER_HOST_PORT" >&2
+      fi
+    else
+      log "WARNING: browse install failed - see $dir/install.log"
+    fi
+  ) &
+  log "browse relay install started - relay address and pairing code follow ($dir/install.log)"
+}
+
 refresh_skills_snapshot() {
   local repo="$H/.agents" msg
   env -u GH_TOKEN -u GITHUB_TOKEN -u OPENCODE_API_KEY -u OPENCODE_PASSWORD \
@@ -213,10 +234,5 @@ fi
 export OPENCODE_BROWSER_PORT="${OPENCODE_BROWSER_PORT:-31000}"
 ( refresh_skills_snapshot ) > "$H/.local/share/opencode/skills-update.log" 2>&1 &
 log "skills refresh started in background (~/.local/share/opencode/skills-update.log)"
-# Run the OpenCode browser relay in remote mode by default so the host browser can pair.
-if command -v npx >/dev/null 2>&1; then
-  mkdir -p "$H/.local/state/browse/logs"
-  ( npx @opencode/browse install --remote --no-open --no-wait ) > "$H/.local/state/browse/install.log" 2>&1 &
-  log "browse remote install started in background (~/.local/state/browse/install.log)"
-fi
+start_browse_relay
 exec "$@"

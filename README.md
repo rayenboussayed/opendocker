@@ -809,14 +809,17 @@ with the host browser is still required before use.
 
 **Agent in container, browser on another computer (the user's laptop):**
 
-By default the container runs `npx @opencode/browse install --remote` at startup (in the background), so the
-relay is already listening on every network and a pairing code is written to
-`~/.local/state/browse/install.log`. No manual `browse install --remote` step is required.
+By default the container runs `browse install --remote --no-open --no-wait` at startup (in the background), so the
+relay listens on every network. Its output — relay address and pairing code — is mirrored into the container log
+with a `[browse]` prefix and kept at `~/.local/state/browse/install.log`. No manual `browse install --remote`
+step is required.
 
-1. Read the relay address + pairing code from `~/.local/state/browse/install.log` (or run `browse status`).
+1. Read the relay address + pairing code from the container log
+   (`docker compose -f docker-compose.opencode.yml logs opencode | grep '\[browse\]'`) or
+   `~/.local/state/browse/install.log`. Codes expire after 10 minutes; `browse pair` prints a new one.
 2. In the user's browser, open the browse setup page, choose **Connect an agent on another computer**, and
-   enter the address + code (or use **Relay address** / **Pairing code** under **advanced** on the options
-   page).
+   enter `localhost:31100` as the relay address plus the code (or use **Relay address** / **Pairing code** under
+   **advanced** on the options page).
 3. The `browse` entry in `opencode.jsonc` ships enabled by default (no `"disabled": true`); config
    hot-reloads. Restart OpenCode if it was already running so it loads the MCP server.
 
@@ -824,9 +827,9 @@ The connection is not encrypted by browse itself — use Tailscale/WireGuard, no
 API answers on `127.0.0.1` only; only the extension link is reachable from other computers. Five wrong
 codes in a row void every pending one.
 
-The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` in `docker-compose.opencode.yml` (already in
-the forwarded DinD range `31000–31099`, so no extra port mapping is needed). The host browser connects to
-`localhost:31000`.
+The relay listens on `31000` inside the container (`OPENCODE_BROWSER_PORT`); `docker-compose.opencode.yml` publishes
+it on the host loopback as `127.0.0.1:31100:31000` (the `31000–31099` range belongs to DinD), so the host browser
+pairs against `localhost:31100`. Override the host side with `OPENCODE_BROWSER_HOST_PORT`.
 
 Useful commands: `browse status` (install/relay/extension/pairing state), `browse pair` (print a code),
 `browse pair --list` / `--revoke <browser>`, `browse tools`, `browse <tool> --help`, `browse update`,

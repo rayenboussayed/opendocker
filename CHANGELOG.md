@@ -25,11 +25,13 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   (valid JSON, which is also valid JSONC — OpenCode accepts `opencode.json(c)` in `/etc/opencode`). The Dockerfile
   COPY/test and the read-only Compose mount use the new name; docs updated. Earlier entries keep the old name as
   history. *(opencode.jsonc, Dockerfile, docker-compose.opencode.yml, AGENTS.md, README.md)*
-- **OpenCode Browser (`browse`) relay runs in remote mode by default.** The container entrypoint now runs
-  `npx @opencode/browse install --remote --no-open --no-wait` in the background at startup (with
-  `OPENCODE_BROWSER_PORT` defaulting to `31000`), so the relay listens on all interfaces and a pairing code is
-  written to `~/.local/state/browse/install.log` without any manual step. Only browser pairing remains.
-  *(entrypoint.sh, AGENTS.md, README.md)*
+- **`browse` relay output reaches the container log and the relay is published on the host.** The entrypoint
+  runs the image's `browse install --remote --no-open --no-wait` in the background at startup (no per-start
+  `npx` download) and mirrors its output — relay address and one-time pairing code — into the container log with
+  a `[browse]` prefix, next to `~/.local/state/browse/install.log`. Because the `31000–31099` host range belongs
+  to DinD, `docker-compose.opencode.yml` publishes the relay separately as
+  `127.0.0.1:${OPENCODE_BROWSER_HOST_PORT:-31100}` → container `31000`; the host browser pairs against
+  `localhost:31100`. *(entrypoint.sh, docker-compose.opencode.yml, AGENTS.md, README.md)*
 - **fast-anything now always installs the latest version.** `Dockerfile` default `FAST_ANYTHING_VERSION` changed
   from the pinned `1.6.0` to `latest` (`@el4cteo/fast-anything@latest`); the npm install line uses
   `${FAST_ANYTHING_VERSION:-latest}` so an empty/unset build arg still resolves to the latest release. The
