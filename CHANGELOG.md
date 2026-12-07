@@ -21,6 +21,10 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
 
 ### Changed
 
+- **Config file renamed to `opencode.jsonc`.** `opencode.json` → `opencode.jsonc` with unchanged content
+  (valid JSON, which is also valid JSONC — OpenCode accepts `opencode.json(c)` in `/etc/opencode`). The Dockerfile
+  COPY/test and the read-only Compose mount use the new name; docs updated. Earlier entries keep the old name as
+  history. *(opencode.jsonc, Dockerfile, docker-compose.opencode.yml, AGENTS.md, README.md)*
 - **OpenCode Browser (`browse`) relay runs in remote mode by default.** The container entrypoint now runs
   `npx @opencode/browse install --remote --no-open --no-wait` in the background at startup (with
   `OPENCODE_BROWSER_PORT` defaulting to `31000`), so the relay listens on all interfaces and a pairing code is

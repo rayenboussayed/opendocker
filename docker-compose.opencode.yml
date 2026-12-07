@@ -103,7 +103,7 @@ services:
       - opencode-global-skills:/home/opencode/.agents
       - "${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}/.ssh:/home/opencode/.ssh-host:ro"
       - "${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}/.gitconfig:/home/opencode/.gitconfig-host:ro"
-      - ./opencode.json:/etc/opencode/opencode.json:ro
+      - ./opencode.jsonc:/etc/opencode/opencode.jsonc:ro
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt:

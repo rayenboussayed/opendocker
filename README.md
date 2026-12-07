@@ -352,9 +352,9 @@ services:
 
 Merge rules (Compose v2; verified on v5.8.1): scalars override; keyed sections (`environment`, `labels`, `networks`,
 `depends_on`, `build.args`, top-level `networks:`/`volumes:`, …) merge by key; **service `volumes` merge by `target`**
-(later wins — re-point `/etc/opencode/opencode.json` (add `:ro`!); per-entry flags are **not** inherited: a re-pointed
+(later wins — re-point `/etc/opencode/opencode.jsonc` (add `:ro`!); per-entry flags are **not** inherited: a re-pointed
 mount **drops `read_only`/`:ro`** unless you re-add `:ro` or `read_only: true`; same for `:ro` on
-`/etc/opencode/opencode.json`, `.ssh-host`, `.gitconfig-host`, `/var/run/docker.sock`, `gateway-config.json`,
+`/etc/opencode/opencode.jsonc`, `.ssh-host`, `.gitconfig-host`, `/var/run/docker.sock`, `gateway-config.json`,
 `searxng-settings.yml`; `read_only`/`:ro` doesn't apply to `secrets` (`mcp_secrets`, `mcp_config`, added `secrets`);
 source
 must exist **and be the right type** — `docker compose config --quiet` doesn't check it; Compose auto-creates a missing
@@ -395,7 +395,7 @@ OPENCODE_API_KEY=oc_sk_...
 
 Compose injects `.env` values through an explicit `environment:` allowlist — it never uses `env_file: .env`, so n8n
 and SearXNG secrets stay out of the agent container. Both built-in integrations read `OPENCODE_API_KEY`. No
-`opencode.json`, Dockerfile or MCP credential entry is required, and the key does not belong in `.env.mcp`.
+`opencode.jsonc`, Dockerfile or MCP credential entry is required, and the key does not belong in `.env.mcp`.
 
 Recreate the container after changing the key, then open `/models` and select:
 
@@ -404,7 +404,7 @@ Recreate the container after changing the key, then open `/models` and select:
 
 If both `OPENCODE_API_KEY` and a saved `/connect` account exist for the same integration, the saved account takes
 precedence. For shared or CI machines, prefer a Console service-account key over a personal key; service-account keys
-are created by workspace owners/admins. Keep the key out of `opencode.json`, the Dockerfile, Compose arguments and git.
+are created by workspace owners/admins. Keep the key out of `opencode.jsonc`, the Dockerfile, Compose arguments and git.
 
 To use the OpenCode terminal client against the container's server:
 
@@ -560,11 +560,11 @@ changes.
 - **MCP gateway.** The gateway and OpenCode live in one Compose file so `opencode` can `depends_on` the gateway —
   without it OpenCode races DNS and logs `ENOTFOUND mcp-gateway`. The gateway owns the Docker socket as its control
   plane, is published on loopback via `MCP_GATEWAY_PORT` (host `8200` → container `8080`), and the agent never sees the
-  socket. `opencode.json` takes the gateway URL from `MCP_GATEWAY_URL`: Compose sets the internal hostname, while a
+  socket. `opencode.jsonc` takes the gateway URL from `MCP_GATEWAY_URL`: Compose sets the internal hostname, while a
   host-side OpenCode CLI must export `http://127.0.0.1:8200/mcp`. Catalog config values live in `mcp-config.yml`,
   secrets in `.env.mcp`; `gateway-config.json` enables the gateway's `tool-name-prefix` feature so `dockerhub`'s
   `search` tool does not collide with `duckduckgo`'s. `cloudflare-docs` bypasses the catalog because its SSE endpoint
-  returns 410. *(docker-compose.opencode.yml, mcp-config.yml, gateway-config.json, opencode.json)*
+  returns 410. *(docker-compose.opencode.yml, mcp-config.yml, gateway-config.json, opencode.jsonc)*
 
 - **Voicebox MCP network.** Voicebox runs in its own Compose project, but its published port is bound to host
   `127.0.0.1:17600`, which a sibling container cannot reach through `host.docker.internal` (that name is undefined by
@@ -574,13 +574,13 @@ changes.
   so OpenCode calls `http://voicebox:17493/mcp` directly. The request arrives on a non-loopback address with no
   `Origin`, so Voicebox's Host/Origin guard needs no override and no host port has to be exposed on all interfaces.
   The server is disabled by default (`"disabled": true`); enable it after completing the host-side setup.
-  *(docker-compose.opencode.yml, opencode.json, voicebox-compose.shared.yml)*
+  *(docker-compose.opencode.yml, opencode.jsonc, voicebox-compose.shared.yml)*
 
 - **Drizzle MCP.** The `mcp` subcommand exists only in Drizzle Kit's `rc`/beta line; `@latest` (0.31.x) exits with
   "Unknown command: 'mcp'". The global server therefore runs `npx -y drizzle-kit@rc mcp` with no fixed `cwd`, so it
   works from any workspace. Drizzle Kit looks for `drizzle.config.*` in the server's working directory — tell the agent
   the config path when it is not in the workspace root, or add a project-level server with `cwd` and
-  `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.json)*
+  `npx --no-install drizzle-kit mcp` to use that package's own kit. *(opencode.jsonc)*
 
 - **Rust + fast-anything (free, optimize-first).** Both are free (`rustup` stable + `@el4cteo/fast-anything`
   MIT/Apache-2.0 prebuilt npm binary, pinned via `FAST_ANYTHING_VERSION`). Rust is needed only to `port`/`verify`,
@@ -591,14 +591,14 @@ changes.
   fixtures live in `<proj>/.fast/` (gitignored + dockerignored, can hold real inputs — use synthetic workloads
   when sensitive). The agent rule is optimize same-language first; Rust port only as a measured proposal with
   explicit user approval, reversible via `disable`/`FAST_ANYTHING_DISABLE=1`.
-  *(Dockerfile, docker-compose.opencode.yml, opencode.json, .gitignore, .dockerignore, AGENTS.md, README.md)*
+  *(Dockerfile, docker-compose.opencode.yml, opencode.jsonc, .gitignore, .dockerignore, AGENTS.md, README.md)*
 
 - **Appllama MCP + skills.** `appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp` (the marketing page
   `appllama.io/mcp` is not the endpoint). It answers 401 with RFC 9728 resource metadata, so OpenCode's OAuth
   auto-detection applies — leave `oauth` unset (`oauth: true` is rejected by the config schema), and authorize via
   `/mcps` with an Appllama Pro account. It is disabled by default (`"disabled": true`) until you have a Pro account.
   The two companion skills are installed user-wide for OpenCode under `~/.agents/skills/`, not in this repo; the
-  global lockfile is `~/.agents/.skill-lock.json`. *(opencode.json)*
+  global lockfile is `~/.agents/.skill-lock.json`. *(opencode.jsonc)*
 
 - **Docker in Docker.** The agent gets a dedicated daemon so its builds and test containers cannot mount or control the
   host directly. The host socket stays in the gateway, which remains host-level access; the DinD daemon is privileged
@@ -701,12 +701,12 @@ volumes, shared across projects, and **not** removed by `make clean`.
 Docker's MCP Gateway pins catalog images to digests and signature-verifies Docker MCP images; the official GitHub image
 is GitHub-built from GHCR without an equivalent Docker signature, and the remote documentation servers are proxied.
 
-To enable a disabled server, remove or set `"disabled": false` in `opencode.json`; config changes hot-reload. For OAuth
+To enable a disabled server, remove or set `"disabled": false` in `opencode.jsonc`; config changes hot-reload. For OAuth
 servers, use `/mcps`. Supabase and Neon are configured read-only; keep those flags when enabling them.
 
 ### Voicebox MCP (independent Compose)
 
-`voicebox` is a direct HTTP MCP server in `opencode.json`, running in a **separate Compose project**. The two are joined
+`voicebox` is a direct HTTP MCP server in `opencode.jsonc`, running in a **separate Compose project**. The two are joined
 by an external bridge network named `voicebox_voicebox-net`, so OpenCode uses Voicebox's container port `17493`
 (`http://voicebox:17493/mcp`) rather than the host-published `127.0.0.1:17600`. On Linux `host.docker.internal` is
 undefined by default, and even with `extra_hosts: host-gateway` the localhost-only host binding is unreachable from
@@ -735,7 +735,7 @@ cp voicebox-compose.shared.yml /path/to/voicebox/                         # into
 cd /path/to/voicebox && docker compose -f docker-compose.yml -f voicebox-compose.shared.yml up -d
 ```
 
-Then enable the server (remove `"disabled": true` from `opencode.json`) and recreate this stack (`make run`) so
+Then enable the server (remove `"disabled": true` from `opencode.jsonc`) and recreate this stack (`make run`) so
 `opencode` joins `voicebox_voicebox-net`, and verify:
 
 ```bash
@@ -756,7 +756,7 @@ that project's `.env` with `DATABASE_URL`.
 ### Appllama MCP (OAuth)
 
 `appllama` is a direct remote MCP at `https://mcp.appllama.io/mcp`; `appllama.io/mcp` is the marketing page, not the
-endpoint. It is disabled by default: remove `"disabled": true` from `opencode.json` to enable it (config hot-reloads).
+endpoint. It is disabled by default: remove `"disabled": true` from `opencode.jsonc` to enable it (config hot-reloads).
 The server requires Appllama Pro and OAuth: run `/mcps` to authorize after enabling. Access is billed per call
 (`get_credits` is free). The matching skills are installed **user-wide** for OpenCode, outside this repo:
 
@@ -776,7 +776,7 @@ on it for sensitive work.
 `fast-anything` ports only the slowest pure functions to Rust, proves parity on recorded calls, and swaps them in
 reversibly — one function at a time. Installed free in the image (`MIT OR Apache-2.0`, prebuilt npm binary +
 rustup stable toolchain); no key or secret needed. Local MCP `fast-anything` (`fast-anything mcp`, 10 `fast_*`
-tools) is disabled by default: remove `"disabled": true` from `opencode.json` after `fast-anything doctor` passes.
+tools) is disabled by default: remove `"disabled": true` from `opencode.jsonc` after `fast-anything doctor` passes.
 
 Optimize-first, user decides (never auto-migrate):
 
@@ -804,7 +804,7 @@ separately, especially `enable` (it edits source); keep quality gates green with
 `@opencode/browse` (MIT, Node 22+) is a native MCP server + relay that lets the agent drive your **real**
 browser — your tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
 network capture. Installed free in the image (npm global, native binary downloaded by the package). The
-`browse` MCP server is **enabled by default** in `opencode.json` (no `"disabled": true`); pairing
+`browse` MCP server is **enabled by default** in `opencode.jsonc` (no `"disabled": true`); pairing
 with the host browser is still required before use.
 
 **Agent in container, browser on another computer (the user's laptop):**
@@ -817,7 +817,7 @@ relay is already listening on every network and a pairing code is written to
 2. In the user's browser, open the browse setup page, choose **Connect an agent on another computer**, and
    enter the address + code (or use **Relay address** / **Pairing code** under **advanced** on the options
    page).
-3. The `browse` entry in `opencode.json` ships enabled by default (no `"disabled": true`); config
+3. The `browse` entry in `opencode.jsonc` ships enabled by default (no `"disabled": true`); config
    hot-reloads. Restart OpenCode if it was already running so it loads the MCP server.
 
 The connection is not encrypted by browse itself — use Tailscale/WireGuard, not the open internet. The HTTP
@@ -904,7 +904,7 @@ See [Design decisions & rationale](#design-decisions--rationale) for why the old
 ### Going the other direction
 
 To let the OpenCode agent call n8n workflows as tools, create an n8n **MCP Server Trigger** workflow
-with Bearer auth, then add a remote MCP entry to `opencode.json`:
+with Bearer auth, then add a remote MCP entry to `opencode.jsonc`:
 
 ```json
 {
@@ -924,12 +924,13 @@ names if you enable both.
 
 ## Universal config
 
-`opencode.json` in the repo root is mounted read-only over the image's system config, `/etc/opencode/opencode.json`.
+`opencode.jsonc` in the repo root is mounted read-only over the image's system config, `/etc/opencode/opencode.jsonc`.
+OpenCode accepts JSON and JSONC (comments/trailing commas) at that path; the file currently ships as plain JSON.
 The system config is machine-wide and outranks the global and project configs, so it applies to every project and
 can't be loosened by them. It allows every tool action (`action: *`, `effect: allow`) and keeps the `instructions`
 entry that loads `AGENTS.md`. The broad rule also overrides the default prompts for `.env` files — keep it. Config
 edits hot-reload, and the mount means
-no rebuild is needed. The same `opencode.json` is baked into the image as `/etc/opencode/opencode.json`, so the behavior
+no rebuild is needed. The same `opencode.jsonc` is baked into the image as `/etc/opencode/opencode.jsonc`, so the behavior
 doesn't depend on the mount. The gateway URL comes from `MCP_GATEWAY_URL` so the same file works inside the container
 and on the host CLI.
 

@@ -40,8 +40,8 @@ secrets must never enter the agent container. OpenCode is limited to 4,096 proce
 the DinD daemon to 4 GB each, n8n to 2 GB, and Postgres/SearXNG to 1 GB. Every service except the privileged DinD
 daemon drops capabilities and sets `no-new-privileges: true`.
 
-The Dockerfile copies `AGENTS.md` and `opencode.json` to `/etc/opencode/`, chmods that directory to 755 so the
-`opencode` user can read it, and `opencode.json` loads `/etc/opencode/AGENTS.md`; keep those paths in sync if either file
+The Dockerfile copies `AGENTS.md` and `opencode.jsonc` to `/etc/opencode/`, chmods that directory to 755 so the
+`opencode` user can read it, and `opencode.jsonc` loads `/etc/opencode/AGENTS.md`; keep those paths in sync if either file
 moves. `gateway-config.json` enables the gateway's `tool-name-prefix` feature to avoid tool-name collisions. Run
 `opencode mcp list` from `~/workspace`, not the home directory, or no project config is discovered.
 
@@ -130,7 +130,7 @@ flow below, still user-gated).
 ### Project quality gates (Python / JS / Rust / other)
 
 Applies to any `~/workspace/<project>` you touch that uses the language — not to `opendocker` itself
-(infra-only: Dockerfile, Compose, entrypoint, `opencode.json`). Missing gate tools are part of the task:
+(infra-only: Dockerfile, Compose, entrypoint, `opencode.jsonc`). Missing gate tools are part of the task:
 add them project-locally (`venv` + `pyproject.toml`, `package.json` devDeps), never global-only, and keep
 them green in this order: `lint -> typecheck -> dead-code/dep-audit -> test + coverage -> security audit`.
 Never weaken a gate to pass (no coverage lowers, snapshot/baseline raises, or suppressions without consent).
@@ -662,7 +662,7 @@ status run `opencode mcp list` yourself from `~/workspace`; ask the user only if
 - Adding trusted SSH hosts, using a key not in `~/.ssh`, generating new keys
 - Changing git identity, signing configuration or anything in `.env`
 - Making any repository public/private, changing tokens or scopes
-- Changing `opencode.json` skills sources or compose volume mounts (skill storage layout)
+- Changing `opencode.jsonc` skills sources or compose volume mounts (skill storage layout)
 - Publishing new host ports or changing the DinD daemon configuration
 
 ## Never
@@ -680,7 +680,7 @@ status run `opencode mcp list` yourself from `~/workspace`; ask the user only if
 
 ## MCP
 
-MCP servers come from two places: Docker's catalog runs in the gateway, and `opencode.json` lists direct remotes plus
+MCP servers come from two places: Docker's catalog runs in the gateway, and `opencode.jsonc` lists direct remotes plus
 disabled optional servers. The gateway and OpenCode are defined in `docker-compose.opencode.yml`; `opencode` has a plain
 `depends_on: mcp-gateway` so the container exists before OpenCode connects. `make run` starts both:
 
@@ -688,7 +688,7 @@ disabled optional servers. The gateway and OpenCode are defined in `docker-compo
   Playwright, Wikipedia, npm-sentinel, sequentialthinking, fetch, time, duckduckgo, markitdown, next-devtools-mcp, memory,
   AWS documentation, GitHub Official, Context7, DeepWiki and Microsoft Learn; `grafana`, `dockerhub`,
   `mcp-code-interpreter` and `n8n` were added. `memory` was already enabled.
-- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is an **enabled** local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.json` is disabled.
+- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is an **enabled** local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.jsonc` is disabled.
 
 The gateway URL comes from `MCP_GATEWAY_URL`: Compose sets `http://mcp-gateway:8080/mcp` inside the container; a host
 OpenCode CLI must start with `MCP_GATEWAY_URL=http://127.0.0.1:8200/mcp` in its environment (the background service
@@ -713,7 +713,7 @@ tokens than needed.
 `browse` (`@opencode/browse`, MIT, Node 22+) is a native MCP server + relay that lets the agent drive the user's
 **real** browser — their tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
 network capture. It is installed free in the image (npm global, native binary downloaded by the package). The
-`browse` MCP server is **enabled by default** in `opencode.json` (no `"disabled": true`); pairing with the host browser is still required before use (see setup steps below).
+`browse` MCP server is **enabled by default** in `opencode.jsonc` (no `"disabled": true`); pairing with the host browser is still required before use (see setup steps below).
 
 The relay port is pinned to `31000` via `OPENCODE_BROWSER_PORT` (already in the forwarded DinD range
 `31000–31099`, so no extra port mapping is needed). Everything runs on the same machine — no cloud relay,
@@ -757,7 +757,7 @@ walk them through these steps **in order**. Do not skip steps or combine them.
    The user must install the Chrome extension first:
    https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdjg
 
-4. **MCP server is already enabled.** The `browse` entry in `opencode.json` ships enabled by default
+4. **MCP server is already enabled.** The `browse` entry in `opencode.jsonc` ships enabled by default
    (no `"disabled": true`); config hot-reloads. Restart OpenCode if it was already running so it
    loads the MCP server.
 
