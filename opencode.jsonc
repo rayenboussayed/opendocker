@@ -37,14 +37,14 @@
         "url": "https://docs.mcp.cloudflare.com/mcp",
         "oauth": false
       },
-      "voicebox": {
-        "type": "remote",
-        "url": "http://voicebox:17493/mcp",
-        "headers": {
-          "X-Voicebox-Client-Id": "opencode"
-        },
-        "disabled": true
-      },
+      // "voicebox": {
+      //   "type": "remote",
+      //   "url": "http://voicebox:17493/mcp",
+      //   "headers": {
+      //     "X-Voicebox-Client-Id": "opencode"
+      //   },
+      //   "disabled": true
+      // },
       "astryx": {
         "type": "remote",
         "url": "https://astryx.atmeta.com/mcp"

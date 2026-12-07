@@ -94,7 +94,7 @@ services:
     networks:
       - default
       - docker-net
-      - voicebox-net
+      # - voicebox-net
     volumes:
       - opencode-config:/home/opencode/.config/opencode
       - opencode-data:/home/opencode/.local/share/opencode
@@ -103,7 +103,7 @@ services:
       - opencode-global-skills:/home/opencode/.agents
       - "${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}/.ssh:/home/opencode/.ssh-host:ro"
       - "${HOST_HOME:-${HOME:-${USERPROFILE:-/home/opencode}}}/.gitconfig:/home/opencode/.gitconfig-host:ro"
-      - ./opencode.jsonc:/etc/opencode/opencode.jsonc:ro
+      - ./opencode.json:/etc/opencode/opencode.json:ro
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     security_opt:
@@ -133,6 +133,6 @@ volumes:
 networks:
   docker-net:
     driver: bridge
-  voicebox-net:
-    name: voicebox_voicebox-net
-    external: true
+  # voicebox-net:
+  #   name: voicebox_voicebox-net
+  #   external: true
