@@ -27,14 +27,22 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   `fonts-liberation` and `libgl1-mesa-dri` for container-local headless automation. The sandbox cannot initialize
   under the container's `no-new-privileges`/capability-drop settings, so trusted automation uses `--no-sandbox`; the
   distinction from Opencode Browse and the full flag guidance are in `AGENTS.md`. *(Dockerfile, AGENTS.md, README.md)*
+- **`LESSON.md` project memory.** Added the repository's first `LESSON.md` and a global rule that every project keeps
+  one for durable, transferable lessons (not a changelog or diary). The rule links the LESSON.md format at
+  https://lesson.md/LESSON.md for learner-facing eLearning content and defines a plain-Markdown engineering log for
+  code projects. *(AGENTS.md, LESSON.md, README.md)*
 
 ### Changed
 
 - **Agent guidance now covers design quality and project decision records.** `AGENTS.md` gained a design gate to run
   before coding and after deep investigation, references for design patterns/SOLID/system design/design systems, a
-  project-level decision-log template, and rules to keep each project's `AGENTS.md`, `README.md` and `CHANGELOG.md`
-  current, then commit and push them with the change. The Browse guidance was expanded and renamed "Opencode Browse",
-  and a "Chromium Browser" section documents the container-local browser. *(AGENTS.md, README.md)*
+  project-level decision-log template, and rules to keep each project's `AGENTS.md`, `README.md`, `CHANGELOG.md` and
+  `LESSON.md` current, then commit and push them with the change. The Browse guidance was expanded and renamed
+  "Opencode Browse", and a "Chromium Browser" section documents the container-local browser.
+  *(AGENTS.md, README.md)*
+- **Expanded MCP gateway and skill-routing guidance.** `AGENTS.md` now explains how to discover, inspect
+  and call gateway tools in Code Mode, lists the 19 catalog servers and the gateway's security boundaries,
+  and adds a domain index of the installed skills with per-section pointers. *(AGENTS.md, README.md)*
 - **Config file renamed to `opencode.jsonc`.** `opencode.json` → `opencode.jsonc` with unchanged content
   (valid JSON, which is also valid JSONC — OpenCode accepts `opencode.json(c)` in `/etc/opencode`). The Dockerfile
   COPY/test and the read-only Compose mount use the new name; docs updated. Earlier entries keep the old name as

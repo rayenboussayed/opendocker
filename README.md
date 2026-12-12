@@ -38,7 +38,7 @@ sessions over — see [Moving from OpenCode 1](#moving-from-nimblefluxopencode-d
 ## Why you'll love it
 
 - **One command.** `make run` starts the whole stack — see [Commands](#commands).
-- **Batteries included.** Node.js, Python, FFmpeg, git, GitHub CLI and roughly 264 MCP tools — see [What's inside](#whats-inside) and [MCP servers](#mcp-servers).
+- **Batteries included.** Node.js, Python, FFmpeg, git, GitHub CLI and roughly 260 MCP tools — see [What's inside](#whats-inside) and [MCP servers](#mcp-servers).
 - **Your models, your choice.** Free models, OpenCode Console/Go, or your own keys — see [Configuration](#configuration).
 - **Yours and private.** Sessions persist in volumes and every published port binds to `127.0.0.1` — see [Your projects](#your-projects-how-they-get-in) and [Is it safe?](#is-it-safe).
 
@@ -177,7 +177,7 @@ The first run downloads a few GB and can take a few minutes. When you see the se
 **What just happened?** Six containers started:
 
 - **OpenCode** — the agent and its web UI, on http://localhost:4000.
-- **The MCP gateway** — starts and manages ~19 catalog tool servers for the agent (roughly 264 tools: browsers, docs, GitHub…).
+- **The MCP gateway** — starts and manages ~19 catalog tool servers for the agent (roughly 260 tools: browsers, docs, GitHub…).
 - **n8n** — the workflow editor, on http://localhost:5678.
 - **PostgreSQL** — n8n's database (workflows, credentials, executions). Internal only.
 - **SearXNG** — a private web-search backend for n8n. Internal only.
@@ -699,7 +699,7 @@ The gateway runs 19 catalog servers. The original 15 are `sequentialthinking`, `
 `duckduckgo`, `markitdown`, `wikipedia-mcp`, `next-devtools-mcp`, `npm-sentinel`, `memory`, `aws-documentation`,
 `github-official`, `context7`, `deepwiki`, `microsoft-learn`; four were added:
 `grafana` (65 tools), `dockerhub` (13), `mcp-code-interpreter` (1), and `n8n` (42). `memory` was already enabled — it is
-not duplicated. That is roughly 264 tools through the gateway; the exact list changes with upstream catalogs.
+not duplicated. That is roughly 260 tools through the gateway; the exact list changes with upstream catalogs.
 
 `cloudflare-docs` is configured directly because Docker's catalog entry points at the retired `/sse` endpoint (HTTP
 410). `memory` persists its knowledge graph in the Docker-managed `claude-memory` volume, outside the `opencode-*`
@@ -976,7 +976,8 @@ a machine-wide guide for the agent — it teaches the agent how to work in its e
 - what persists across rebuilds, which tools exist, and which MCP servers are available
 - what to ask you before doing (pushes, force-pushes, deleting things, changing config)
 - a design gate to run before coding and after deep investigation, plus project-level `AGENTS.md` / `README.md` /
-  `CHANGELOG.md` handoff rules
+  `CHANGELOG.md` / `LESSON.md` handoff rules
+- a skill-routing index and how to discover/call MCP gateway tools in Code Mode
 - step-by-step diagnostics for the common failures ("Permission denied", "No principal matched", unsigned commits…)
 
 It's loaded alongside your own `~/.config/opencode/AGENTS.md` and project `AGENTS.md` files. Edit it and rebuild the
