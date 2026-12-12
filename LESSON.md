@@ -179,3 +179,200 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
   for a suppression.
 - **Resources:** https://www.shellcheck.net/wiki/SC2088, `npx shellcheck`, `entrypoint.sh`, commit `90d1c6a`.
 - **Related / supersedes:** none.
+
+## 2026-12-12 - Sibling containers cannot reach host loopback
+
+- **When / trigger:** the Voicebox MCP server was configured as `http://host.docker.internal:17600/mcp`,
+  but Voicebox published its port as `127.0.0.1:17600:17493` on the host.
+- **Why it matters:** a port bound to host loopback is invisible from another container, so a healthy MCP
+  server looks down and the agent wastes time debugging the wrong layer.
+- **What to solve:** reach the sibling service over a shared Docker network, using its service/container
+  name and container port.
+- **Investigation:**
+  1. Read the Compose files: Voicebox ran in a separate Compose project and published only to host loopback.
+  2. Tried `host.docker.internal`; on Linux it is undefined by default, and `host-gateway` points at an
+     address where `17600` is not listening.
+  3. Attached the OpenCode container to Voicebox's network and changed the URL to
+     `http://voicebox:17493/mcp`.
+  4. Later discovered that Compose project-prefixes network names (`voicebox_voicebox-net`); verified the
+     real name with `docker network inspect` instead of assuming it.
+- **Root cause:** host loopback and container networks are different namespaces; Compose network names are
+  project-scoped.
+- **Solution:** share the network, use service DNS and the container port, and keep the
+  `X-Voicebox-Client-Id` header for per-client state.
+- **Verification:** `opencode mcp list` showed Voicebox connected, and `docker network inspect` showed both
+  containers attached.
+- **Prevention:** for sibling services, prefer an internal network and service name over a host-published
+  port; verify network names from the daemon.
+- **Resources:** the `docker-compose-patterns` skill, Docker networking docs, `voicebox-compose.shared.yml`,
+  commits `60fbce7` and `31ea774`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - Do not remap a port when the protocol binds identity to it
+
+- **When / trigger:** the Browse relay listened on `31000` but was published as `31100`; the extension
+  paired against `localhost:31100` and every code failed with “wrong pairing code”.
+- **Why it matters:** remapping looked harmless, but the pairing proof is bound to the relay port, so the
+  two sides were talking about different origins.
+- **What to solve:** make the relay listen on the same port the host publishes, with one source of truth.
+- **Investigation:**
+  1. Read `docker-compose.opencode.yml` and `entrypoint.sh`: `OPENCODE_BROWSER_PORT=31000` and
+     `OPENCODE_BROWSER_HOST_PORT=31100` were both in play.
+  2. Confirmed the extension dialed the published port while the relay used the internal one.
+  3. Removed the host-port variable and published `31100:31100`.
+- **Root cause:** two variables described one endpoint, and the protocol treated the port as part of its
+  identity.
+- **Solution:** one `OPENCODE_BROWSER_PORT` for the relay, the Compose mapping and the docs.
+- **Verification:** Browse paired successfully; commit `bd0c2e0`.
+- **Prevention:** for protocols with origin/port binding (OAuth redirects, cookies, WebSocket pairing),
+  keep internal and external ports identical unless you have verified the protocol tolerates remapping.
+- **Resources:** the Browse README, the `docker-compose-patterns` skill, `docker-compose.opencode.yml`,
+  `entrypoint.sh`, commit `bd0c2e0`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - A config rename is a cross-cutting contract change
+
+- **When / trigger:** renaming `opencode.json` to `opencode.jsonc`.
+- **Why it matters:** a missed mount can make the container silently use the wrong (or baked-in) config,
+  which looks like an MCP or agent bug rather than a file-rename bug.
+- **What to solve:** update every consumer of the filename: Dockerfile `COPY` and `test`, Compose source
+  and target, entrypoint fallbacks, docs and examples.
+- **Investigation:**
+  1. Commit `fb2d1ce` renamed the file and updated the Dockerfile and the documented mount.
+  2. A later Compose run still mounted `./opencode.json`; commit `e8f127d` fixed it.
+  3. Confirmed the effective mount with `docker compose config` and checked the container path.
+- **Root cause:** the filename appeared in several layers with no single source of truth.
+- **Solution:** rename all references and treat the path assertion in the Dockerfile as a build-time guard.
+- **Verification:** `docker compose config` showed the new source/target; the server loaded the mounted config.
+- **Prevention:** after any rename, run `rg -n '<old-name>'` across tracked files and exercise the real
+  container path, not just the build.
+- **Resources:** `rg`, `docker compose config`, commit `fb2d1ce`, fix commit `e8f127d`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - Documentation claims need the same verification as code
+
+- **When / trigger:** an adversarial review of the DinD documentation found five stale claims.
+- **Why it matters:** agents follow documentation literally; a wrong claim about sockets, networks or privileges can lead to unsafe actions.
+- **What to solve:** verify every factual claim against the Compose files and the running environment before publishing it.
+- **Investigation:**
+  1. Compared `README.md` and `AGENTS.md` with `docker-compose.opencode.yml`.
+  2. Checked `no-new-privileges`, network attachment, socket ownership, `/tmp` ownership and the DinD port-range side effect.
+  3. Corrected each claim and kept the rationale in the README design-decisions section.
+- **Root cause:** rapid refactors changed behavior while the prose stayed behind.
+- **Solution:** fact-check docs as part of the change and review high-risk docs adversarially.
+- **Verification:** commit `e8e4785` records the five corrections.
+- **Prevention:** update docs with behavior in the same commit; treat “docs only” as code review.
+- **Resources:** the `code-review` skill, `git show e8e4785`, `docker-compose.opencode.yml`, `README.md`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - Compose validation is not runtime validation
+
+- **When / trigger:** adding an optional `docker-compose.custom.yml` override.
+- **Why it matters:** `docker compose config --quiet` can pass while a bind-mount source is missing or the wrong type, or while an `external` network does not exist on the daemon.
+- **What to solve:** validate both the Compose model and the runtime preconditions without printing secrets.
+- **Investigation:**
+  1. Read the Compose merge rules and tested the override.
+  2. Noted that `config --quiet` does not check bind-source existence/type or daemon state.
+  3. Observed that a missing bind source is auto-created as a root-owned directory, which breaks a file mount.
+  4. Noted that plain `config` can print interpolated credentials; used `--quiet` by default.
+- **Root cause:** static model validation and runtime state are different checks.
+- **Solution:** use `config --quiet`, verify source paths/types, and `docker network inspect` external networks before `up`.
+- **Verification:** documented and exercised in commit `7c75b11`.
+- **Prevention:** two-stage validation: model first, runtime second, never dump secrets to validate.
+- **Resources:** the `docker-compose-patterns` skill, Compose docs, commit `7c75b11`.
+- **Related / supersedes:** the config-rename lesson above.
+
+## 2026-12-12 - Resolve host paths inside the container instead of mirroring host mounts
+
+- **When / trigger:** a host `~/.gitconfig` signing-key path had to resolve inside the container, but mounting `~/.ssh` at the same absolute path required matching host UIDs.
+- **Why it matters:** signing silently fails when a path or UID assumption breaks.
+- **What to solve:** make the host path resolve to the container's staged copy without uid-dependent mounts.
+- **Investigation:**
+  1. Read the entrypoint's host-config fallback and the Compose mounts.
+  2. Saw that same-path mounts only worked when the host user was UID 1000 or permissions were relaxed.
+  3. Replaced it with a symlink from `$HOST_HOME/.ssh` to the in-container `~/.ssh`, and expanded a leading `~/` from the host config.
+- **Root cause:** host filesystem identity was assumed inside a different namespace and UID.
+- **Solution:** stage the keys in the container, then expose them at the path the host config expects via a symlink.
+- **Verification:** git signing worked with host-derived keys; commit `bef4b5c`.
+- **Prevention:** inspect paths as the runtime user; avoid mounts whose correctness depends on host UID.
+- **Resources:** `git config --list --show-origin`, `ssh-keygen`, OpenSSH docs, commit `bef4b5c`.
+- **Related / supersedes:** the key-enumeration lesson below.
+
+## 2026-12-12 - Enumerate the real naming convention when loading keys
+
+- **When / trigger:** keys named `github_ed25519` / `github_signing` were present but never loaded into `ssh-agent`; commit signing failed with “No private key found for public key”.
+- **Why it matters:** a silent omission produces a capability gap that only appears later, at signing time.
+- **What to solve:** load the standard names and the project's custom `github_*` convention, skipping `.pub` files.
+- **Investigation:**
+  1. Read `start_ssh_agent`: it looped only over `SSH_HOST_KEYS`.
+  2. Listed `~/.ssh-host` and saw the `github_*` private keys.
+  3. Added the glob, skipped `*.pub`, checked `-f`, and logged successful loads.
+- **Root cause:** an allowlist assumption about key names.
+- **Solution:** enumerate both the standard array and `github_*`, with explicit file checks.
+- **Verification:** `ssh-add -l` showed the keys; commit `3207a34`.
+- **Prevention:** inspect the actual directory before writing a loader; log what was loaded and skipped.
+- **Resources:** `ssh-add -l`, OpenSSH docs, commit `3207a34`.
+- **Related / supersedes:** the host-path lesson above.
+
+## 2026-12-12 - Do not expose a knob you are not prepared to support
+
+- **When / trigger:** `DIND_PORT_START` / `DIND_PORT_END` existed as environment knobs but had to stay in sync with the DinD sysctl and the forwarded port range.
+- **Why it matters:** every knob multiplies config, documentation, validation and compatibility surface; a mismatched pair breaks port publishing.
+- **What to solve:** remove unsupported knobs and hardcode the invariant in one place.
+- **Investigation:**
+  1. Checked `.env.example`, Compose, README and AGENTS references.
+  2. Saw the pair was repeated in the port mapping and `net.ipv4.ip_local_port_range`.
+  3. Removed the variables and used `31000–31099` consistently.
+- **Root cause:** configurability without a concrete use case or validation.
+- **Solution:** fixed range in Compose and updated all docs.
+- **Verification:** `docker compose config`; live port publishing worked; commit `2696e6a`.
+- **Prevention:** add a knob only with an owner, default, validation and documented use case.
+- **Resources:** Compose docs, `.env.example`, commit `2696e6a`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - Development stacks should fail visibly
+
+- **When / trigger:** Compose services moved from `restart: unless-stopped` to `restart: no`.
+- **Why it matters:** automatic restarts hide crash loops and make the agent chase a moving target instead of reading the first failure.
+- **What to solve:** choose a restart policy that matches the environment's intent.
+- **Investigation:**
+  1. Reviewed the Makefile and Compose services.
+  2. Confirmed the stack is normally run in the foreground with `make run`; a failed service should stay failed and visible.
+  3. Kept `unless-stopped` as the pattern for production-style deployments, not this dev stack.
+- **Root cause:** a production default was copied into a local development stack.
+- **Solution:** `restart: no` for the local services.
+- **Verification:** `docker compose config`; commit `c875eaa`.
+- **Prevention:** state the environment intent in the Compose file and docs.
+- **Resources:** Docker restart-policy docs, `docker-compose.opencode.yml`, commit `c875eaa`.
+- **Related / supersedes:** none.
+
+## 2026-12-12 - Example configuration is part of the interface
+
+- **When / trigger:** `.env.example` disappeared in a Makefile refactor.
+- **Why it matters:** new users and agents lose the only list of expected variables, and the next setup drifts.
+- **What to solve:** keep the example file current with every environment change.
+- **Investigation:**
+  1. `git diff` showed the deletion in the refactor.
+  2. Recovered the file from history and compared it with the Compose environment.
+- **Root cause:** the refactor focused on the Makefile and missed a documentation artifact.
+- **Solution:** restore `.env.example` and treat it as a tracked interface.
+- **Verification:** the restored file matches the Compose variables; commit `fe69e48`.
+- **Prevention:** during env changes, diff Compose variables against the example file.
+- **Resources:** `git log -- .env.example`, `docker compose config`, commit `fe69e48`.
+- **Related / supersedes:** the config-rename lesson above.
+
+## 2026-12-12 - Writable temp directories must belong to the runtime user
+
+- **When / trigger:** OpenCode file uploads returned 500 because `/tmp/opencode` was root-owned.
+- **Why it matters:** the agent runs as UID 1000 but could not write its own temp files; the symptom looked like an upload bug.
+- **What to solve:** create and repair runtime-writable directories for the runtime user.
+- **Investigation:**
+  1. Checked the directory ownership and the running UID.
+  2. Traced OpenCode's temp path to `/tmp/opencode`.
+  3. Added `mkdir` + `chown` in the image and an entrypoint repair for existing volumes.
+- **Root cause:** the image build created the directory as root.
+- **Solution:** own the directory as `opencode` at build and startup.
+- **Verification:** the upload probe returned 200; commit `ca18d58`.
+- **Prevention:** test writes as the runtime user, not as root.
+- **Resources:** `stat -c '%u:%g %n' /tmp/opencode`, the OpenCode upload path, commit `ca18d58`.
+- **Related / supersedes:** none.

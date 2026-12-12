@@ -467,12 +467,13 @@ missing.
   `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`. Use SemVer when the project has versions.
   One entry per meaningful change, with the issue/PR/commit link when available. Never rewrite a released
   section; add a new version or a superseding entry. Update it in the same commit as the code.
-- **`LESSON.md` is the memory.** Create it if missing. A lesson is something learned while working
-  on this project that should change future behavior and prevent repeated errors or warnings. Record
-  durable, transferable lessons only; it is not a changelog, decision record or diary. Include when
-  the problem appears, why it matters, what to solve, the step-by-step investigation, root cause,
-  solution, verification, prevention and the resources used. Append and supersede stale lessons
-  instead of deleting history; keep secrets out.
+- **`LESSON.md` is the memory.** Create it if missing. Record durable, transferable lessons: mistakes,
+  surprises, environment quirks, root causes, fixes and rules that prevent repeats. One entry per
+  lesson with date, context, symptom, root cause, fix/prevention and evidence link. It is not a
+  changelog (what changed), a decision record (why chosen), or a diary. Append and supersede stale
+  lessons instead of deleting history; keep secrets out. Also capture when the problem appears, why it
+  matters, what to solve, the step-by-step investigation, verification, the resources that informed the
+  fix, and the prevention rule.
 - **`AGENTS.md` is the reasoning.** Keep the project snapshot and design decisions current as described
   above.
 
@@ -497,8 +498,9 @@ missing.
 
 Write a lesson after a repeated error or warning, a non-obvious bug, an environment quirk, a wrong
 turn that cost time, a review finding, or a security/performance surprise. Do not write one for routine
-changes. The investigation is written step by step from the first symptom to the verified solution; the
-resources are the ones that actually informed the fix, not a generic reading list.
+changes. Mine git history and the current diff for recurring failure modes; cite the commit, issue or PR
+that demonstrates each lesson. The investigation is written step by step from the first symptom to the
+verified solution; the resources are the ones that actually informed the fix, not a generic reading list.
 
 For learner-facing eLearning content, follow the LESSON.md format at https://lesson.md/LESSON.md. For
 engineering lessons, use plain Markdown with the fields above: the eLearning block format is for course
@@ -516,10 +518,11 @@ After every meaningful change, update the project documentation set (`AGENTS.md`
 performance, security, tests and operational impact. For trivial changes, update only facts that are now
 stale. Do not leave documentation that describes an older version of the codebase.
 
-When the task includes implementation and the repository has an authorized remote and credentials,
-commit the code and the documentation updates together and push as soon as the quality gates pass.
-If a push is not authorized or not possible, leave a clean local commit and report exactly what blocks
-it. Never push to a repository you did not create without permission, and never commit `.env` or secrets.
+Commit and push after each meaningful change, not only at the end of a long session, when the
+repository has an authorized remote and credentials. Include the code and the documentation updates
+in the same commit and push as soon as the quality gates pass. If a push is not authorized or not
+possible, leave a clean local commit and report exactly what blocks it. Never push to a repository you
+did not create without permission, and never commit `.env` or secrets.
 
 ### Reference library
 
