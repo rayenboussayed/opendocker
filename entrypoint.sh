@@ -6,6 +6,8 @@ CFG="$H/.config/git/config"
 UID_N="$(id -u opencode)"
 GID_N="$(id -g opencode)"
 SSH_HOST_KEYS=(id_ed25519 id_rsa id_ecdsa identity)
+DIND_WAIT_SECONDS="${DIND_WAIT_SECONDS:-60}"
+MCP_WAIT_SECONDS="${MCP_WAIT_SECONDS:-300}"
 
 log() { printf '[entrypoint] %s\n' "$*" >&2; }
 gcfg() { git config --file "$CFG" "$@"; }
@@ -139,7 +141,7 @@ configure_signing() {
 }
 
 configure_git() {
-  local hostcfg="$H/.gitconfig-host" from_host=""
+  local hostcfg="$H/.gitconfig-host" from_host="" tilde='~'
   mkdir -p "$(dirname "$CFG")"
   gcfg init.defaultBranch main
   gcfg safe.directory '*'
@@ -148,7 +150,7 @@ configure_git() {
     if [ -z "${GIT_USER_EMAIL:-}" ]; then GIT_USER_EMAIL="$(git config --file "$hostcfg" user.email 2>/dev/null || true)"; from_host=1; fi
     if [ -z "${GIT_SIGNING_KEY:-}" ]; then GIT_SIGNING_KEY="$(git config --file "$hostcfg" user.signingkey 2>/dev/null || true)"; from_host=1; fi
     case "${GIT_SIGNING_KEY:-}" in
-      '~/'*) [ -n "${HOST_HOME:-}" ] && GIT_SIGNING_KEY="${HOST_HOME}${GIT_SIGNING_KEY#'~'}" ;;
+      "$tilde/"*) [ -n "${HOST_HOME:-}" ] && GIT_SIGNING_KEY="${HOST_HOME}${GIT_SIGNING_KEY#"$tilde"}" ;;
     esac
   fi
   if [ -n "${GIT_USER_NAME:-}" ]; then gcfg user.name "$GIT_USER_NAME"; fi
@@ -158,6 +160,49 @@ configure_git() {
     gcfg credential.https://github.com.helper '!gh auth git-credential'
   fi
   if [ -n "${GIT_SIGNING_KEY:-}" ]; then configure_signing; fi
+}
+
+mcp_health_url() {
+  local url="${MCP_GATEWAY_URL:-}"
+  [ -n "$url" ] || return 1
+  url="${url%/}"
+  url="${url%/mcp}"
+  printf '%s/health\n' "$url"
+}
+
+wait_for_service() {
+  local label="$1" limit="$2" start=$SECONDS
+  shift 2
+  log "waiting for $label (up to ${limit}s)"
+  until "$@" >/dev/null 2>&1; do
+    if (( SECONDS - start >= limit )); then
+      log "ERROR: $label not ready after ${limit}s"
+      return 1
+    fi
+    sleep 1
+  done
+  log "$label ready"
+}
+
+wait_for_dependencies() {
+  local health_url
+  if [ -n "${DOCKER_HOST:-}" ]; then
+    if ! wait_for_service "DinD at $DOCKER_HOST" "$DIND_WAIT_SECONDS" timeout -k 2 5 docker info; then
+      log "hint: check the docker service logs and DOCKER_HOST=$DOCKER_HOST"
+      return 1
+    fi
+  else
+    log "DOCKER_HOST is unset - skipping DinD readiness check"
+  fi
+  if health_url="$(mcp_health_url)"; then
+    if ! wait_for_service "MCP gateway at $health_url" "$MCP_WAIT_SECONDS" \
+      curl --noproxy '*' -fsS --connect-timeout 2 --max-time 5 -o /dev/null "$health_url"; then
+      log "hint: check the mcp-gateway service logs and $health_url"
+      return 1
+    fi
+  else
+    log "MCP_GATEWAY_URL is unset - skipping MCP gateway readiness check"
+  fi
 }
 
 start_browse_relay() {
@@ -235,4 +280,7 @@ export OPENCODE_BROWSER_PORT="${OPENCODE_BROWSER_PORT:-31000}"
 ( refresh_skills_snapshot ) > "$H/.local/share/opencode/skills-update.log" 2>&1 &
 log "skills refresh started in background (~/.local/share/opencode/skills-update.log)"
 start_browse_relay
+case "${1:-}" in
+  opencode) wait_for_dependencies ;;
+esac
 exec "$@"

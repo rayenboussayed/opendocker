@@ -18,6 +18,10 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   `fframes-video` skill (SKILL.md + references/design.md, api.md, audio.md, 3d.md, captions.md)
   is seeded by default into `~/.config/opencode/skills/fframes-video/` via the entrypoint.
   *(Dockerfile, entrypoint.sh, AGENTS.md)*
+- **Startup readiness checks for DinD and the MCP gateway.** Before launching `opencode`, the entrypoint waits for
+  `docker info` over `DOCKER_HOST` and for the gateway's `/health` endpoint to return HTTP 200. Defaults are 60s and
+  300s (`DIND_WAIT_SECONDS`, `MCP_WAIT_SECONDS`); a timeout exits with an actionable log instead of starting
+  OpenCode with broken tools. *(entrypoint.sh, README.md)*
 
 ### Changed
 

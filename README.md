@@ -527,7 +527,9 @@ still host-level access, so this is a separation of concerns, not a new security
   address".
 - DinD is privileged and effectively host-root-equivalent. It does not run under rootless Docker or Docker Desktop
   Enhanced Container Isolation, and large published ranges slow Desktop startups.
-- A healthcheck (`docker info`) gates startup, so `docker` works on the agent's first call.
+- A healthcheck (`docker info`) gates startup, and the entrypoint re-checks the daemon over `DOCKER_HOST` before
+  launching OpenCode, so `docker` works on the agent's first call even if the daemon restarted in between. The wait
+  defaults to 60 seconds (`DIND_WAIT_SECONDS`).
 
 ## Design decisions & rationale
 
@@ -564,7 +566,9 @@ changes.
   host-side OpenCode CLI must export `http://127.0.0.1:8200/mcp`. Catalog config values live in `mcp-config.yml`,
   secrets in `.env.mcp`; `gateway-config.json` enables the gateway's `tool-name-prefix` feature so `dockerhub`'s
   `search` tool does not collide with `duckduckgo`'s. `cloudflare-docs` bypasses the catalog because its SSE endpoint
-  returns 410. *(docker-compose.opencode.yml, mcp-config.yml, gateway-config.json, opencode.jsonc)*
+  returns 410. The entrypoint probes `/health` (green only after the configured servers' capabilities are listed)
+  before launching OpenCode, because `depends_on` only guarantees container start.
+  *(docker-compose.opencode.yml, mcp-config.yml, gateway-config.json, opencode.jsonc, entrypoint.sh)*
 
 - **Voicebox MCP network.** Voicebox runs in its own Compose project, but its published port is bound to host
   `127.0.0.1:17600`, which a sibling container cannot reach through `host.docker.internal` (that name is undefined by
@@ -607,7 +611,8 @@ changes.
   host. The port range and its matching `net.ipv4.ip_local_port_range` sysctl make both `-p` and `-P` host-reachable
   without a static per-port entry. That sysctl also caps outbound source ports from DinD at the range size, so heavy
   concurrent pulls/builds can exhaust it; widen the range if you hit "Cannot assign requested address" (at the cost of
-  slower Desktop startup). *(docker-compose.opencode.yml, Dockerfile, entrypoint.sh)*
+  slower Desktop startup). The entrypoint's `docker info` probe checks the client path into the daemon, which the
+  in-container healthcheck cannot do. *(docker-compose.opencode.yml, Dockerfile, entrypoint.sh)*
 
 - **System config readability.** The Dockerfile makes `/etc/opencode` traversable so the `opencode` user can read the
   system config; otherwise OpenCode silently ignores it and reports no MCP servers. *(Dockerfile)*
@@ -643,9 +648,10 @@ changes.
 ## MCP servers
 
 The gateway and OpenCode are defined together in `docker-compose.opencode.yml`; `make run` starts both, and
-`opencode` has a plain `depends_on: mcp-gateway` so the gateway container is created before OpenCode starts (OpenCode
-retries briefly while it connects). The gateway is published on `127.0.0.1` and reachable by the agent over the compose
-network:
+`opencode` has a plain `depends_on: mcp-gateway` so the gateway container is created before OpenCode starts. The
+entrypoint then waits for the gateway's `/health` endpoint (HTTP 200) before launching OpenCode, so the MCP endpoint is
+ready when OpenCode connects. The wait defaults to 300 seconds (`MCP_WAIT_SECONDS`). The gateway is published on
+`127.0.0.1` and reachable by the agent over the compose network:
 
 ```bash
 # already done for you by `make run`; shown here for reference
