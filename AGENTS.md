@@ -86,7 +86,7 @@ and think step by step throughout:
 
 1. **Understand the task and the repo.** Read the request, then inspect the project (stack, frameworks,
    `package.json`/manifest, layout, recent commits, existing docs) to learn which technologies and
-   domains are involved. Don't guess.
+   domains are involved. Read the project's own `AGENTS.md` first if it exists. Don't guess.
 2. **List the skills you'll need.** Map the stack and the task to concrete skill needs — e.g. TypeScript,
    NestJS, Prisma, PostgreSQL/SQL, Playwright/E2E, React, a specific security/compliance topic, or docs
    writing.
@@ -258,6 +258,7 @@ project standards, optimize for SLoC reduction (never LoC gaming). Report unimpl
 - For large changes, map ownership and seams before editing, then delegate slices.
 - De-risk big work: write design decisions into a doc, review that doc adversarially, and trial-run on a
   small representative slice before scaling. Do all searches and verify evidence; think step by step.
+- Before coding and after each deep investigation, run the design gate in **Design quality & decision records**.
 
 ### Prompt for constraints, not outcomes
 
@@ -345,6 +346,159 @@ project standards, optimize for SLoC reduction (never LoC gaming). Report unimpl
 - Preserve prompt-cache-friendly context (stable prefixes); use subagents/compaction to keep long sessions
   affordable and on-track, and re-anchor on current state after compaction.
 
+## Design quality & decision records
+
+Good code is the smallest design that names its forces, records its trade-offs and leaves the next agent
+enough context to change it safely. "More patterns" is not the goal: a pattern that adds indirection
+without removing a real recurring cost is a regression.
+
+### Design gate: before code and after deep investigation
+
+Before the first edit, and again after every deep investigation that changes your understanding of a
+codebase, stop and do this pass:
+
+1. **Restate the problem.** Users, use cases, constraints, and the quality attributes that matter:
+   correctness, simplicity, maintainability, testability, performance, security, observability,
+   operability, cost and accessibility.
+2. **Map the existing system.** Modules, boundaries, data flow, ownership, naming, tests, conventions,
+   and the project's own `AGENTS.md`. Read the project `AGENTS.md` before proposing a parallel structure.
+3. **Generate options.** At least two viable designs, including "smallest change, no new abstraction".
+   For each: what it optimizes, what it costs, and what it makes harder later.
+4. **Evaluate at the right level.** Use design patterns for recurring code-level forces, SOLID as
+   heuristics for cohesion and dependency direction, system design for boundaries/failure/scale/security,
+   and a design system for UI consistency/accessibility.
+5. **Choose and record.** Write the decision in the project `AGENTS.md` before implementing. Include the
+   rejected options; the next agent needs to know why they are not the answer.
+6. **Implement the smallest slice.** Test it, then revisit the decision if evidence contradicts it.
+
+**A deep investigation is not finished when you understand the code; it is finished when you have
+re-evaluated the design choice in light of what you learned.** Only then move to the next phase.
+
+### Choose at the right level
+
+- **Design pattern** — a reusable vocabulary for a recurring code-level problem (Strategy, Adapter,
+  Observer, Repository...). Use it when the forces recur, not because the name sounds architectural.
+- **Architectural pattern/style** — system-level structure: layered, hexagonal, event-driven,
+  microservices, modular monolith... Choose for boundaries, deployment and failure modes.
+- **SOLID** — object-oriented heuristics: one reason to change, extension without modification,
+  substitutability, narrow interfaces, dependencies pointing at abstractions. It is not a law and does
+  not require a class hierarchy; translate the intent to Rust, Bash, SQL or functional code.
+- **Design system** — the UI layer: tokens, components, states, accessibility, documentation and visual
+  consistency. Check the existing system before inventing a component or a color.
+- **Systems design** — the whole system: requirements, components, interactions, data, capacity,
+  consistency, failure, observability, deployment and security.
+
+Rules: start from forces, not pattern names; prefer the language, standard library, framework or
+existing project convention; record the trade-off and the rejected alternatives; consider YAGNI before
+adding an abstraction.
+
+### Project `AGENTS.md` is the handoff
+
+Every project keeps its own `AGENTS.md` at the repository root (create it if missing). The global file
+defines process; the project file records that project's facts. Never put another project's decisions
+in the global file.
+
+```markdown
+## Project snapshot
+
+- Purpose and users:
+- Stack and versions:
+- Structure and entry points:
+- Data model and external services:
+- Performance budgets and known hotspots:
+- Security and trust boundaries:
+- Tests, quality gates and CI:
+- Deployment and operations:
+
+## Design decisions
+
+### D-001: <short title>
+- Date / status: accepted | proposed | superseded | rejected
+- Commit / PR / ADR:
+- Context:
+- Forces and constraints:
+- Options considered:
+  - A: ... (pros / cons)
+  - B: ... (pros / cons)
+- Decision:
+- Consequences: positive / negative / risks
+- Evidence: tests, benchmarks, links
+- Revisit when:
+```
+
+Keep it short and factual. Append decisions; never rewrite an accepted one. Supersede it with a new ID and
+status. If the project already uses `docs/adr/`, keep the index in `AGENTS.md` and link each ADR instead of
+duplicating its full text.
+
+### README and CHANGELOG are part of the handoff
+
+Every project keeps `README.md` and `CHANGELOG.md` next to `AGENTS.md`; create either if missing.
+
+- **`README.md` is the current state.** It must explain what the project is, who it is for,
+  prerequisites, install/run, configuration, architecture and entry points, data and external services,
+  testing and quality gates, performance notes, security and trust boundaries, operations/troubleshooting,
+  and where to read `AGENTS.md` and `CHANGELOG.md`. Update it in the same change whenever behavior, setup,
+  structure, configuration, dependencies, performance or security posture changes. Stale instructions are
+  a bug.
+- **`CHANGELOG.md` is the history.** Follow Keep a Changelog: an `## [Unreleased]` section with `Added`,
+  `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`. Use SemVer when the project has versions.
+  One entry per meaningful change, with the issue/PR/commit link when available. Never rewrite a released
+  section; add a new version or a superseding entry. Update it in the same commit as the code.
+- **`AGENTS.md` is the reasoning.** Keep the project snapshot and design decisions current as described
+  above.
+
+After each change, check all three: does `README.md` describe the new state, does `CHANGELOG.md` record
+the change, and does `AGENTS.md` explain the decision? If a change is truly not notable, say why in the
+commit or decision entry rather than silently skipping the changelog.
+
+### Update, commit and push
+
+After every meaningful change, update the project `AGENTS.md`, `README.md` and `CHANGELOG.md`: what
+changed, why, structure, design, performance, security, tests and operational impact. For trivial
+changes, update only facts that are now stale. Do not leave documentation that describes an older
+version of the codebase.
+
+When the task includes implementation and the repository has an authorized remote and credentials,
+commit the code and the three documentation updates together and push as soon as the quality gates pass.
+If a push is not authorized or not possible, leave a clean local commit and report exactly what blocks
+it. Never push to a repository you did not create without permission, and never commit `.env` or secrets.
+
+### Reference library
+
+Core references:
+
+- [Software design pattern](https://en.wikipedia.org/wiki/Software_design_pattern)
+- [Design Patterns (Gang of Four book)](https://en.wikipedia.org/wiki/Design_Patterns)
+- [SOLID (object-oriented design)](<https://simple.wikipedia.org/wiki/SOLID_(object-oriented_design)>)
+- [Design system](https://en.wikipedia.org/wiki/Design_system)
+- [Systems design](https://en.wikipedia.org/wiki/Systems_design)
+
+Additional references:
+
+- Patterns and refactoring: https://refactoring.guru/design-patterns
+- Architecture: https://martinfowler.com/architecture/
+- System design primer: https://github.com/donnemartin/system-design-primer
+- Architecture Decision Records: https://adr.github.io/
+- ADR examples: https://github.com/joelparkerhenderson/architecture-decision-record
+- C4 architecture model: https://c4model.com/
+- Twelve-Factor App: https://12factor.net/
+- OWASP ASVS: https://owasp.org/www-project-application-security-verification-standard/
+- OWASP threat modelling: https://owasp.org/www-community/Threat_Modeling
+- Google SRE book: https://sre.google/sre-book/table-of-contents/
+- Design docs at Google: https://www.industrialempathy.com/posts/design-docs-at-google/
+- YAGNI: https://martinfowler.com/bliki/Yagni.html
+- Choose Boring Technology: https://boringtechnology.club/
+- Atomic Design: https://atomicdesign.bradfrost.com/
+- Design Systems 101: https://www.nngroup.com/articles/design-systems-101/
+- Keep a Changelog: https://keepachangelog.com/en/1.1.0/
+- Semantic Versioning: https://semver.org/
+- Make a README: https://www.makeareadme.com/
+- Standard README: https://github.com/RichardLitt/standard-readme
+- GitHub README guidance: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
+- Common Changelog: https://common-changelog.org/
+- Diátaxis documentation structure: https://diataxis.fr/
+- Write the Docs: https://www.writethedocs.org/guide/
+
 ## Workspace & persistence
 
 - Keep projects in `~/workspace` — it persists across restarts and rebuilds, together with `~/.config/opencode`,
@@ -361,9 +515,10 @@ project standards, optimize for SLoC reduction (never LoC gaming). Report unimpl
 ## Tools
 
 - Available: Node.js with npm/npx, Python with pip and venv, Rust via rustup stable (`cargo`, `rustc`,
-  `rustfmt`, `clippy`), `fast-anything` CLI, `browse` CLI (`@opencode/browse`, real-browser MCP),
-  FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh, jq, yq, ripgrep (`rg`), fd, sqlite3,
-  curl, make, nano/vim, plus `build-essential`/`pkg-config` for native builds. Rust quality tools
+  `rustfmt`, `clippy`), `fast-anything` CLI, `browse` CLI (`@opencode/browse`, real-browser MCP; see
+  **Opencode Browse**), `chromium` + `chromedriver` (container-local headless browser; see
+  **Chromium Browser**), FFmpeg (`ffmpeg`, `ffprobe`, `ffplay`), git, git-lfs, gh, jq, yq, ripgrep (`rg`),
+  fd, sqlite3, curl, make, nano/vim, plus `build-essential`/`pkg-config` for native builds. Rust quality tools
   (project-local install via cargo): `cargo-nextest`, `cargo-llvm-cov`, `cargo-udeps`, `cargo-machete`,
   `cargo-deny`, `cargo-audit`, `cargo-mutants`, `cargo-fuzz`, `cargo-vet`, `cargo-verus` (Verus),
   `miri` (nightly), `rust-toolchain.toml` pinning. Verus: https://github.com/verus-lang/verus,
@@ -665,6 +820,7 @@ status run `opencode mcp list` yourself from `~/workspace`; ask the user only if
 - Making any repository public/private, changing tokens or scopes
 - Changing `opencode.jsonc` skills sources or compose volume mounts (skill storage layout)
 - Publishing new host ports or changing the DinD daemon configuration
+- Purchasing, sending messages, deleting data or changing account settings in the user's browser
 
 ## Never
 
@@ -672,6 +828,7 @@ status run `opencode mcp list` yourself from `~/workspace`; ask the user only if
 - Relax permissions on `~/.ssh` (700 / 600 / 644)
 - Disable host key checking, or bypass commit/tag signing with `--no-gpg-sign` / `--no-verify` without explicit instruction
 - Commit `.env`, `.env.mcp` or any file containing secrets
+- Type the user's password or 2FA code into a browser page; hand the tab off with `browse handoff` instead
 - Invent an identity, email or signing key
 - Skip, suppress, or ignore errors/warnings from quality-gate tools (ruff, mypy, eslint, tsc, clippy,
   rustfmt, cargo audit, cargo deny, knip, vulture, deptry, pip-audit, miri, cargo udeps, cargo
@@ -689,7 +846,7 @@ disabled optional servers. The gateway and OpenCode are defined in `docker-compo
   Playwright, Wikipedia, npm-sentinel, sequentialthinking, fetch, time, duckduckgo, markitdown, next-devtools-mcp, memory,
   AWS documentation, GitHub Official, Context7, DeepWiki and Microsoft Learn; `grafana`, `dockerhub`,
   `mcp-code-interpreter` and `n8n` were added. `memory` was already enabled.
-- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is an **enabled** local server (`browse mcp`, real-browser MCP for remote browser access); the rest of `opencode.jsonc` is disabled.
+- `gh_grep`, `cloudflare-docs`, `astryx` and `eslint` are enabled direct servers; `fast-anything` is a disabled local server (`fast-anything mcp`); `browse` is an **enabled** local server (`browse mcp`; see **Opencode Browse**); the rest of `opencode.jsonc` is disabled.
 
 The gateway URL comes from `MCP_GATEWAY_URL`: Compose sets `http://mcp-gateway:8080/mcp` inside the container; a host
 OpenCode CLI must start with `MCP_GATEWAY_URL=http://127.0.0.1:8200/mcp` in its environment (the background service
@@ -709,7 +866,7 @@ peers. If the gateway shows as disconnected, ask the user to start it (`make run
 can write to repositories the token can reach, and agent permissions are allow-all, so do not issue broader GitHub
 tokens than needed.
 
-## Real browser (browse) — local only, no external service
+## Opencode Browse
 
 `browse` (`@opencode/browse`, MIT, Node 22+) is a native MCP server + relay that lets the agent drive the user's
 **real** browser — their tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
@@ -771,23 +928,65 @@ walk them through these steps **in order**. Do not skip steps or combine them.
 6. **Test.** Ask the agent to do something simple, e.g. "open news.ycombinator.com and tell me the top
    story."
 
-### How the AI should use browse once paired
+### When to use Opencode Browse
 
-- Tabs are the handle: `navigate` without a `tab` opens a new background tab and returns its id; every
-  other call passes that `tab`.
-- Use `snapshot` to get a compact outline of the page with refs (`e12`) for `click`, `fill`, `type`, etc.
-- `screenshot` captures the viewport, full page, an element or a rectangle.
-- `network` and `console` capture a tab's traffic (credentials redacted) or console messages/errors.
-- `recording` records a tab to a video file.
-- `handoff` asks the user to do something only a person can do (login, 2FA, payment); the tab shows a
-  small card and the agent continues once the user clicks **Continue**.
-- `tabs` lists, opens or closes tabs; `group` closes a whole group.
-- `settings` reads or changes browser settings when the user asks.
-- `status` shows the relay, browsers, pairing state and what to do next.
-- `execute` (for non-OpenCode clients) runs JavaScript with a Playwright-style `page` object.
+Use Browse when the task genuinely needs the user's real browser session:
 
-The relay decides by the client's name which tools to expose; OpenCode gets the plain tools. Other MCP
-clients get `execute`, `status` and `tabs`.
+- a logged-in dashboard, webmail, admin panel, account page or checkout status;
+- a page that needs JavaScript, clicks, forms, uploads or the user's existing login;
+- visual verification, a screenshot, a recording, or network/console inspection;
+- a site the user explicitly asks you to open in their browser.
+
+Do not use it when another tool is a better fit:
+
+| Task | Use |
+|---|---|
+| Read a public page, docs, JSON or static HTML | `webfetch` |
+| Repeatable E2E test of an app you are building | Playwright tests |
+| Headless browser inside this container | Chromium Browser |
+| Scrape many public pages | HTTP/`webfetch` first; Browse only if the session or JS is required |
+
+Browse is slower and touches the user's real browser. "It is on the web" is not a reason to use it.
+
+### How to use Opencode Browse
+
+1. **Check the relay** with `status` if the browser may not be connected. If no browser is connected,
+   follow the pairing steps above; do not try to bypass pairing.
+2. **Open or choose a tab.** `navigate` without `tab` opens a background tab and returns its id. Keep
+   that id and pass it to every call. For multi-step work use `tabs` with a stable `id` and a `group`
+   label so the task's tabs stay together and can be closed together.
+3. **Read before acting.** `snapshot` gives the page outline with refs (`e12`). Prefer it over
+   screenshots. Use `snapshot` options: `find` to locate text, `interactive` for controls only, `diff`
+   or `delta` after a change, `within` to scope, `mode: "aria"` for a full accessibility tree.
+4. **Act with refs.** `click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`. Refs are
+   valid until navigation; re-snapshot after the page changes. Prefer a ref or semantic selector over
+   coordinates. Use `force` only when you understand what is covering the element.
+5. **Wait for conditions, not time.** `wait_for` for text, URL, element state or load state. Use
+   `dialog` for alerts/confirm/prompt; `upload` for file inputs.
+6. **Verify.** Take a fresh snapshot, check the expected text/URL/state, or use `screenshot` /
+   `screenshot_diff` when the question is visual.
+7. **Debug only when needed.** `console` and `network` are opt-in captures; start them before the
+   action, then read/stop them. `recording` records a tab. `eval` runs page JavaScript and is powerful;
+   it is not a data boundary.
+8. **Hand off the human parts.** Use `handoff` for login, 2FA, payment confirmation or a captcha you
+   cannot clear. The user gets a card and clicks **Continue**; re-read the page afterwards. Use
+   `demonstrate` when the user can show you a flow you cannot infer.
+9. **Clean up.** Close tabs you opened with `tabs` (or a whole `group`), and stop any console, network
+   or recording capture. Leave lent tabs to the user.
+
+Tool map, at a glance:
+
+- **Session/tabs:** `status`, `tabs`, `navigate`
+- **Read:** `snapshot`, `screenshot`, `screenshot_diff`
+- **Interact:** `click`, `fill`, `type`, `press`, `select`, `hover`, `drag`, `scroll`
+- **Wait/control:** `wait_for`, `dialog`, `upload`, `emulate`
+- **Debug:** `console`, `network`, `recording`, `eval`, `webmcp`
+- **Human:** `handoff`, `demonstrate`
+- **Settings:** `settings`
+
+The full signatures are in the tool catalog: `search({ namespace: "browse" })`. The relay decides by
+the client's name which tools to expose; OpenCode gets the plain tools, while other MCP clients get
+`execute`, `status` and `tabs`.
 
 ### Security model (important for the AI to understand)
 
@@ -865,6 +1064,144 @@ clients get `execute`, `status` and `tabs`.
 - **Privacy policy**: https://github.com/anomalyco/browse/blob/dev/store/privacy-policy.md
 - **Releasing docs**: https://github.com/anomalyco/browse/blob/dev/RELEASING.md
 - **Rust layout**: https://github.com/anomalyco/browse/blob/dev/rust/PLAN.md
+
+## Chromium Browser
+
+The image ships the full Debian Chromium suite for **container-local, headless** browser work:
+`chromium`, `chromium-common`, `chromium-driver` (`chromedriver`), `chromium-sandbox`,
+`chromium-shell`, `chromium-headless-shell`, `chromium-l10n`, plus `fonts-liberation` and
+`libgl1-mesa-dri`. `chromium` is the main binary; the headless-shell and shell packages are alternate
+shells some tools expect; `chromedriver` is the WebDriver bridge.
+
+Use Chromium when you need a browser **inside this container**: Playwright/Puppeteer/WebDriver
+automation you run yourself, HTML-to-PDF, deterministic screenshots, local web-app smoke tests, or
+CDP inspection of a page you control. Use **Opencode Browse** instead when the task needs the user's
+real browser session, their logins, or their open tabs. Chromium here has its own profile and cannot
+see the user's browser.
+
+### Container constraints (read before launching)
+
+- The container runs as `opencode` with `cap_drop: ALL`, `no-new-privileges: true`, a seccomp filter
+  and a 64 MB `/dev/shm`. Chromium's setuid sandbox cannot work under these settings.
+- For **trusted** automation in this container use `--no-sandbox`. Do not visit arbitrary untrusted
+  sites that way. For untrusted browsing, use Opencode Browse on the user's browser or a separate
+  hardened browser container with a proper seccomp profile.
+- There is no display. Always run headless.
+- `/dev/shm` is small, so add `--disable-dev-shm-usage`.
+- Use a fresh `--user-data-dir` per run under `/tmp/opencode` and remove it afterwards. Reusing a
+  profile can hit lock files or leak cookies between tasks.
+- Wrap long runs in `timeout` (for example `timeout 45 chromium ...`) and capture the exit code.
+
+### Recommended baseline
+
+```bash
+profile="$(mktemp -d /tmp/opencode/chromium.XXXXXX)"
+timeout 45 chromium \
+  --headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu \
+  --user-data-dir="$profile" --no-first-run --no-default-browser-check \
+  --disable-extensions --disable-background-networking --disable-sync \
+  --disable-component-update --disable-domain-reliability --no-pings \
+  --disable-breakpad --disable-crash-reporter --disable-default-apps --disable-translate \
+  --password-store=basic --use-mock-keychain --mute-audio \
+  --hide-scrollbars --force-color-profile=srgb --force-device-scale-factor=1 \
+  --window-size=1440,900 \
+  --screenshot=/tmp/opencode/page.png https://example.com
+rc=$?
+rm -rf "$profile"
+exit "$rc"
+```
+
+### Flags and use cases
+
+Chromium has hundreds of version-dependent switches. The table below is the curated set agents
+actually need; for the upstream list use
+https://peter.sh/experiments/chromium-command-line-switches/ and `chromium --help`.
+
+**Container and determinism**
+
+| Flag | Use |
+|---|---|
+| `--headless=new` | Run without a display. Required here. |
+| `--no-sandbox` | Needed because the container's sandbox cannot initialize. Trusted pages only. |
+| `--disable-dev-shm-usage` | Avoid crashes from the 64 MB `/dev/shm`. |
+| `--disable-gpu` | No GPU; avoids driver noise. |
+| `--user-data-dir=<dir>` | Isolate profile, cookies and caches per run. |
+| `--no-first-run`, `--no-default-browser-check` | Skip first-run UI. |
+| `--disable-extensions` | Deterministic automation; no extension interference. |
+| `--disable-background-networking`, `--disable-sync`, `--disable-component-update` | Stop background traffic and updates. |
+| `--disable-domain-reliability`, `--no-pings`, `--metrics-recording-only` | Reduce telemetry noise. |
+| `--disable-breakpad`, `--disable-crash-reporter` | Do not attempt crash uploads. |
+| `--disable-default-apps`, `--disable-translate` | Remove startup noise. |
+| `--password-store=basic`, `--use-mock-keychain` | No desktop keyring. |
+| `--mute-audio` | No audio device. |
+| `--hide-scrollbars` | Cleaner screenshots. |
+| `--force-color-profile=srgb`, `--force-device-scale-factor=1` | Reproducible colors and pixel scale. |
+| `--font-render-hinting=none`, `--disable-lcd-text` | More deterministic text rendering. |
+| `--window-size=1440,900` | Set the viewport. |
+| `--run-all-compositor-stages-before-draw` | More deterministic screenshots. |
+| `--disable-background-timer-throttling`, `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` | Keep timers and renderers active during automation. |
+| `--disable-ipc-flooding-protection`, `--disable-hang-monitor` | Avoid throttling and hang dialogs in high-volume automation. |
+| `--disable-prompt-on-repost`, `--disable-client-side-phishing-detection` | Remove prompts that interrupt automation. |
+| `--disable-popup-blocking` | Only when the flow needs popups. |
+
+**Page output and inspection**
+
+| Flag | Use |
+|---|---|
+| `--dump-dom` | Print the final DOM after load; good for quick HTML checks. |
+| `--screenshot=<path>` | Save a viewport screenshot. |
+| `--print-to-pdf=<path>` | Save the page as a PDF. |
+| `--virtual-time-budget=<ms>` | Advance timers/network under virtual time before dumping or screenshotting. |
+| `--remote-debugging-port=9222` | Expose CDP for Playwright/Puppeteer or manual inspection. |
+| `--remote-debugging-address=127.0.0.1` | Keep CDP on loopback. |
+| `--remote-debugging-pipe` | Use a pipe instead of a port when the driver supports it. |
+| `--enable-logging=stderr --v=1` | Verbose Chromium logs for hard failures. |
+| `--incognito` | Ephemeral profile; still combine with a fresh `--user-data-dir`. |
+| `--proxy-server=<url>`, `--proxy-bypass-list=<list>` | Route through a proxy when required. |
+| `--user-agent=<ua>` | Test a specific UA. |
+| `--lang=en-US`, `--accept-lang=en-US,en` | Set UI and request language. |
+| `--use-angle=swiftshader`, `--enable-unsafe-swiftshader` | Software WebGL when a page needs it. |
+| `--enable-features=<list>`, `--disable-features=<list>` | Toggle specific features; prefer a narrow list over random flags. |
+| `--js-flags=<flags>` | V8 flags for debugging; not for normal automation. |
+
+**Dangerous flags: use only with a clear reason**
+
+| Flag | Risk |
+|---|---|
+| `--ignore-certificate-errors` | Disables TLS verification. Local debugging only. |
+| `--disable-web-security` | Disables same-origin policy. Never with untrusted content. |
+| `--allow-file-access-from-files` | Lets file pages read local files. Never for untrusted pages. |
+| `--allow-running-insecure-content` | Weakens mixed-content protection. |
+| `--single-process`, `--no-zygote` | Can reduce stability and isolation; use only if a specific driver requires it. |
+| `--disable-setuid-sandbox` | Still disables part of the sandbox; prefer explicit `--no-sandbox` with a documented reason. |
+
+### ChromeDriver and CDP
+
+- `chromedriver --port=9515` starts a WebDriver server. Point capabilities at the installed binary:
+  `goog:chromeOptions: { binary: "/usr/bin/chromium", args: ["--headless=new", "--no-sandbox",
+  "--disable-dev-shm-usage", "--disable-gpu"] }`.
+- For Playwright, use `executablePath: "/usr/bin/chromium"` and
+  `launchOptions: { args: ["--no-sandbox", "--disable-dev-shm-usage"] }` when you intentionally want the
+  system browser. Playwright's own bundled browser is usually the better choice for repeatable tests.
+- For CDP, start Chromium with `--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1`, then
+  connect to `http://127.0.0.1:9222/json/version`. Close the browser when done.
+
+### Rules
+
+- Do not use Chromium to reach the user's real browser profile or to bypass Browse's pairing.
+- Do not browse untrusted internet content with `--no-sandbox`.
+- Do not use `--ignore-certificate-errors` or `--disable-web-security` outside isolated local tests.
+- Clean up profiles, downloads and screenshots under `/tmp/opencode`.
+- For visual checks, a screenshot plus the page title/URL is stronger evidence than a screenshot alone.
+
+### References
+
+- Chromium: https://www.chromium.org/Home/
+- Headless Chrome: https://developer.chrome.com/docs/chromium/headless
+- Upstream switch list: https://peter.sh/experiments/chromium-command-line-switches/
+- Linux debugging docs: https://chromium.googlesource.com/chromium/src/+/main/docs/linux/debugging.md
+- Security FAQ: https://chromium.googlesource.com/chromium/src/+/main/docs/security/faq.md
+- ChromeDriver: https://chromedriver.chromium.org/
 
 ## Programmatic video (fframes) — Rust, Skia GPU, ffmpeg
 

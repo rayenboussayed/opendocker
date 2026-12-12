@@ -16,9 +16,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-dev python3-venv python-is-python3 ${PACKAGES} \
       ca-certificates pkg-config build-essential \
       yasm nasm ffmpeg libx264-dev libx265-dev libopus-dev libclang-dev clang ninja-build libvpx-dev libasound2-dev \
+      chromium chromium-common chromium-driver chromium-sandbox chromium-shell chromium-headless-shell chromium-l10n \
+      fonts-liberation libgl1-mesa-dri \
   && rm -rf /var/lib/apt/lists/* \
   && git lfs install --system --skip-repo \
-  && ln -s /usr/bin/fdfind /usr/local/bin/fd
+  && ln -s /usr/bin/fdfind /usr/local/bin/fd \
+  && chromium --version \
+  && chromedriver --version
 
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \

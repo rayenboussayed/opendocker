@@ -424,6 +424,7 @@ This works when `OPENCODE_PASSWORD` is fixed in `.env`; with the default generat
 | Rust toolchain (stable via rustup: `cargo`, `rustc`, `rustfmt`, `clippy`) | `https://rust-lang.org/tools/install/` (free, MIT/Apache-2.0) |
 | `fast-anything` CLI (`@el4cteo/fast-anything`, free MIT/Apache-2.0) | `npm install -g @el4cteo/fast-anything@latest` + `fast-anything doctor` smoke test |
 | Docker CLI + `buildx`/`compose` plugins | static binary copied from `docker:cli` at build time |
+| Chromium suite + `chromedriver` | Debian (`apt`): `chromium`, `chromium-driver`, `chromium-sandbox`, `chromium-shell`, `chromium-headless-shell`, `chromium-l10n`, fonts and Mesa |
 | Python 3 + pip + venv (+ `python3-dev` headers for PyO3 ports) | Debian (`apt`) |
 | C/C++ build tools (`build-essential`, `pkg-config`) + `ca-certificates` | Debian (`apt`, hard deps so a `PACKAGES=` override can't drop the compiler) |
 | FFmpeg + `ffprobe`/`ffplay` | Debian (`apt`) |
@@ -805,7 +806,7 @@ separately, especially `enable` (it edits source); keep quality gates green with
 `rust-hot-path`, `python-performance-optimization`, `nodejs-performance`, `node-bench`, `pyroscope`,
 `writing-for-agents`, `agents-md`) are pinned in `skills-lock.json`.
 
-### Real browser (`browse`, free, opt-in, remote-pairing)
+### Opencode Browse (real browser, free, enabled by default, remote pairing)
 
 `@opencode/browse` (MIT, Node 22+) is a native MCP server + relay that lets the agent drive your **real**
 browser — your tabs, logins and extensions — for scraping, form filling, screenshots, recordings and
@@ -866,6 +867,26 @@ Host-side clients can use the loopback gateway URL with no token:
 curl -s http://127.0.0.1:8200/mcp -X POST \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+### Chromium Browser (container-local, headless)
+
+The image also ships the full Debian Chromium suite (`chromium`, `chromium-common`, `chromium-driver` /
+`chromedriver`, `chromium-sandbox`, `chromium-shell`, `chromium-headless-shell`, `chromium-l10n`,
+`fonts-liberation`, `libgl1-mesa-dri`). This is a headless browser inside the container, not Opencode
+Browse: it has its own profile and cannot see your real browser.
+
+Use it for local UI smoke tests, screenshots, PDFs, Playwright/Puppeteer/WebDriver automation and CDP
+debugging. Because the container drops capabilities and sets `no-new-privileges`, the Chromium sandbox
+cannot initialize; run **trusted** automation with `--no-sandbox` and `--disable-dev-shm-usage` (64 MB
+`/dev/shm`), never for arbitrary untrusted browsing. Full flag tables and use cases are in `AGENTS.md`
+under “Chromium Browser”.
+
+```bash
+profile="$(mktemp -d /tmp/opencode/chromium.XXXXXX)"
+timeout 45 chromium --headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu \
+  --user-data-dir="$profile" --no-first-run --screenshot=/tmp/opencode/page.png https://example.com
+rm -rf "$profile"
 ```
 
 ## n8n, PostgreSQL, and SearXNG
@@ -954,6 +975,8 @@ a machine-wide guide for the agent — it teaches the agent how to work in its e
 - how to use the GitHub CLI (`gh`), and why `gh auth login` doesn't persist
 - what persists across rebuilds, which tools exist, and which MCP servers are available
 - what to ask you before doing (pushes, force-pushes, deleting things, changing config)
+- a design gate to run before coding and after deep investigation, plus project-level `AGENTS.md` / `README.md` /
+  `CHANGELOG.md` handoff rules
 - step-by-step diagnostics for the common failures ("Permission denied", "No principal matched", unsigned commits…)
 
 It's loaded alongside your own `~/.config/opencode/AGENTS.md` and project `AGENTS.md` files. Edit it and rebuild the
@@ -1074,6 +1097,9 @@ deletes your sessions and workspace.** Back up first.
 - DinD needs a privileged container and is unavailable under rootless Docker or Docker Desktop Enhanced Container
   Isolation. `-P` only forwards ports inside the configured DinD range; use an explicit `-p` for fixed ports outside
   it. A very large forwarded range slows Desktop startup.
+- The bundled Chromium suite is large and its sandbox cannot initialize in this container (`no-new-privileges`,
+  dropped capabilities). Use `--no-sandbox` only for trusted headless automation; Opencode Browse remains the tool for
+  the user's real browser.
 - `docker compose exec` opens a root shell; add `-u opencode` to act as the agent.
 - The standard key names (`id_ed25519`, `id_rsa`, `id_ecdsa`, `identity`) and any `github_*` key are loaded into the
   agent automatically. For another custom-named key, add it yourself after starting the stack:
