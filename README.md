@@ -977,6 +977,9 @@ a machine-wide guide for the agent — it teaches the agent how to work in its e
 - what to ask you before doing (pushes, force-pushes, deleting things, changing config)
 - a design gate to run before coding and after deep investigation, plus project-level `AGENTS.md` / `README.md` /
   `CHANGELOG.md` / `LESSON.md` handoff rules
+- a `TODO.md`-first workflow that lists every task and subtask before work starts
+- scoped documentation rules: each meaningful subpath gets its own detailed `AGENTS.md` / `README.md` /
+  `CHANGELOG.md` / `LESSON.md`, indexed from the root docs
 - a skill-routing index and how to discover/call MCP gateway tools in Code Mode
 - step-by-step diagnostics for the common failures ("Permission denied", "No principal matched", unsigned commits…)
 

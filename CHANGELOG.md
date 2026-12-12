@@ -31,9 +31,15 @@ release, rename that section to `[x.y.z] - YYYY-MM-DD`, tag the commit, and add 
   one for durable, transferable lessons (not a changelog or diary). The rule links the LESSON.md format at
   https://lesson.md/LESSON.md for learner-facing eLearning content and defines a plain-Markdown engineering log for
   code projects. *(AGENTS.md, LESSON.md, README.md)*
+- **`TODO.md` working plan.** Added a global rule that agents create a titled, described task/subtask list before
+  non-trivial work, keep its statuses current, and delete it when no open or blocked items remain. *(AGENTS.md)*
 
 ### Changed
 
+- **Scoped documentation hierarchy.** `AGENTS.md` now requires each meaningful subpath/scope/namespace to carry its
+  own `AGENTS.md`, `README.md`, `CHANGELOG.md` and `LESSON.md`, with the root documents acting as the index and the
+  nearest scope owning local details. It also reconciles `LESSON.md` as the canonical lesson filename. This repository
+  is currently flat, so no nested scope documents exist yet. *(AGENTS.md, README.md)*
 - **Agent guidance now covers design quality and project decision records.** `AGENTS.md` gained a design gate to run
   before coding and after deep investigation, references for design patterns/SOLID/system design/design systems, a
   project-level decision-log template, and rules to keep each project's `AGENTS.md`, `README.md`, `CHANGELOG.md` and

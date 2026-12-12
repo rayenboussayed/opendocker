@@ -269,6 +269,41 @@ Skills: `code-review`, `knip-deadcode`.
 - State the goal and end state explicitly and completely — vague instructions get read narrowly. Say what
   "done" means, including what must be removed.
 
+### TODO.md is the working plan
+
+Before any non-trivial work, create or update `TODO.md` in the active project root. It is the agent's
+external memory: every task and subtask must be listed so nothing is forgotten, silently dropped or
+rediscovered late.
+
+```markdown
+# TODO
+
+Active work plan. Keep it current; shipped history goes to CHANGELOG.md.
+
+## T-001: <task title>
+<one or two sentences: the outcome and how you will know it is done>
+
+- [ ] <subtask title> - <what it produces or verifies>
+  - [ ] <smaller step>
+- [x] <completed subtask>
+
+## T-002: <next task>
+...
+```
+
+Rules:
+
+- Give every task a stable id (`T-001`), a title, a description and an acceptance check.
+- Break work into subtasks small enough to finish and verify in one pass.
+- Update statuses as you work: `[ ]` open, `[x]` done, `[~]` in progress, `[!]` blocked,
+  `[-]` cancelled/superseded. Never delete an item silently; mark it and say why.
+- Add new items when scope changes; split oversized items; link related tasks.
+- Re-read `TODO.md` before starting a new phase and before declaring the task done.
+- `TODO.md` is the active plan, not history. At the end, prune completed items that are now in
+  `CHANGELOG.md`; if no open or blocked items remain, delete `TODO.md`. Leave open or blocked items
+  for the next agent.
+- For a one-line fix, one item is enough. Do not turn a trivial change into ceremony.
+
 ### Research first, write second
 
 - Expect ~10x more reading/searching than editing: inspect state, form a hypothesis, make a targeted change,
@@ -511,11 +546,55 @@ After each change, check the documentation set: does `README.md` describe the ne
 explain the decision? If a change is truly not notable, say why in the commit or decision entry rather
 than silently skipping the changelog.
 
+### Scoped documentation for subpaths
+
+A repository is a tree of scopes. The root documents define shared rules and act as the index; each
+meaningful subpath/scope/namespace gets its own detailed set. This is progressive disclosure: the root
+stays short, and an agent working in a subtree reads the nearest detailed contract.
+
+A scope is meaningful when it owns distinct behavior, an API, data, configuration, operations, or a
+separate package/service/module. Do not create docs for generated or vendored code, caches, assets,
+empty folders, or every leaf file. If an agent working there would need different commands, constraints
+or context, the scope is meaningful.
+
+Each scope keeps, next to its code:
+
+- `AGENTS.md` - local contract: purpose, ownership, commands, boundaries, local design decisions and
+  links to parent/children.
+- `README.md` - current state for humans and agents: what it does, how to run/test/configure it,
+  interfaces, data, dependencies, performance and security notes.
+- `CHANGELOG.md` - local history in Keep a Changelog form.
+- `LESSON.md` - local memory for durable lessons in the format above.
+- `TODO.md` - only while that scope has active work; otherwise the root plan covers it.
+
+Use `LESSON.md` as the canonical name (the root already uses it). If a project already uses
+`LESSONS.md`, keep that single existing name and link it; never create both.
+
+```text
+repo/
+  AGENTS.md  README.md  CHANGELOG.md  LESSON.md  TODO.md
+  services/api/
+    AGENTS.md  README.md  CHANGELOG.md  LESSON.md
+  packages/ui/
+    AGENTS.md  README.md  CHANGELOG.md  LESSON.md
+```
+
+Rules:
+
+- A parent lists its direct children in a **Child documentation index** with a link and one-line scope
+  summary. A child starts with its parent link and a one-line scope statement.
+- A child adds detail; it never weakens the parent's safety, security or quality rules. The nearest
+  `AGENTS.md` wins for local details; the root remains authoritative for non-negotiable rules.
+- Do not duplicate the parent. Put shared rules at the root and only the differences in the child.
+- Update every affected level in the same change. The root `CHANGELOG.md` links notable child changes;
+  the root `LESSON.md` links reusable child lessons.
+
 ### Update, commit and push
 
 After every meaningful change, update the project documentation set (`AGENTS.md`, `README.md`,
 `CHANGELOG.md` and, when there is a reusable lesson, `LESSON.md`): what changed, why, structure, design,
-performance, security, tests and operational impact. For trivial changes, update only facts that are now
+performance, security, tests and operational impact. Keep `TODO.md` current too, and prune completed
+items once they are recorded in `CHANGELOG.md`. For trivial changes, update only facts that are now
 stale. Do not leave documentation that describes an older version of the codebase.
 
 Commit and push after each meaningful change, not only at the end of a long session, when the

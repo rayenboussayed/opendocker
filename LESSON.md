@@ -376,3 +376,21 @@ Append and supersede stale lessons instead of deleting history; keep secrets out
 - **Prevention:** test writes as the runtime user, not as root.
 - **Resources:** `stat -c '%u:%g %n' /tmp/opencode`, the OpenCode upload path, commit `ca18d58`.
 - **Related / supersedes:** none.
+
+## 2026-12-12 - Scope documentation by durable boundaries, not by folder count
+
+- **Context:** deciding how to apply “one AGENTS/README/CHANGELOG/LESSON set per subpath” without creating dozens of empty or duplicate documents.
+- **When / trigger:** the repository is a single flat scope, but the rule must work for future monorepos and nested services.
+- **Why it matters:** docs in every folder become noise and drift; docs only at the root become too large and hide local contracts.
+- **What to solve:** define a scope as a durable boundary with distinct behavior, API, data, operations or ownership, and make the root an index.
+- **Investigation:**
+  1. Read the official AGENTS.md guidance: nested files are for subprojects, and the nearest file wins.
+  2. Read the TO DO.md conventions: GFM task lists with nested subtasks are portable and machine-readable.
+  3. Compared “every directory” with “meaningful scopes only”; the former duplicates generated/vendor/asset folders and violates the minimal-docs rule.
+  4. Chose root index + per-scope detail, with a child index in every parent and a no-weakening rule for safety/security.
+- **Root cause:** “each subpath” is a scope rule, not a filesystem rule; conflating the two creates doc sprawl.
+- **Solution:** require the four-document set only for meaningful scopes, keep one canonical lesson filename, and record the policy in `AGENTS.md`.
+- **Verification:** this repository’s inventory is flat (`find` shows only the root docs), so no nested set is created; the policy is documented and `git diff --check` passes.
+- **Prevention:** before creating a scope doc, state the boundary it owns and link it from its parent index; delete it if the boundary disappears.
+- **Resources:** https://agents.md/, https://github.com/todomd/todo.md, https://todo.md.org.ai/, the `find-skills` and `docker-compose-patterns` skills, `AGENTS.md`.
+- **Related / supersedes:** the documentation-claims lesson above.
